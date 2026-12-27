@@ -11,6 +11,7 @@
   --text-muted: #5f665e;
   --accent-primary: #2f5d46;
   --accent-contrast: #264b39;
+  --accent-text: #2f5d46;
   --border-subtle: #e1ded4;
   --font-display: "Fraunces Variable", "Fraunces", ui-serif, Georgia, serif;
   --font-sans: var(--font-dm-sans), var(--font-noto-bengali), system-ui, -apple-system, sans-serif;
@@ -26,6 +27,7 @@
   --text-muted: #a3aba5;
   --accent-primary: #3d7a5c;
   --accent-contrast: #2f5d46;
+  --accent-text: #78b997;
   --border-subtle: #2b322d;
 }
 
@@ -126,11 +128,18 @@ pre,
 
 /* Tactile SaaS Depth & Layered Surfaces (Loamwell Warm Linen System) */
 .surface-card {
-  background: #fbfaf7;
-  border: 1px solid #e1ded4;
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
   box-shadow:
     0 1px 2px rgba(28, 33, 30, 0.04),
     0 10px 28px rgba(28, 33, 30, 0.07);
+}
+
+/* Unlayered on purpose: a rule inside @layer utilities loses to .surface-card. */
+.dark .surface-card {
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 12px 30px rgba(0, 0, 0, 0.45);
 }
 
 .surface-card-hover {
@@ -222,6 +231,19 @@ pre,
 
 .btn-tactile-outline:active:not(:disabled) {
   transform: translateY(0) scale(0.985);
+}
+
+.dark .btn-tactile-outline {
+  background: linear-gradient(180deg, #1f2420 0%, #171b18 100%);
+  border-color: #2f3731;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.dark .btn-tactile-outline:hover:not(:disabled) {
+  border-color: #425247;
+  background: linear-gradient(180deg, #252b26 0%, #1c201d 100%);
 }
 
 /* Keyframes: Blur Slide, Modal, Shimmer, Marquee, Icon Cloud */
@@ -358,8 +380,7 @@ pre,
 
   .reveal,
   .reveal.is-visible,
-  .btn-lift,
-  .sticky-conversion-bar {
+  .btn-lift {
     opacity: 1 !important;
     transform: none !important;
     transition: none !important;
@@ -368,26 +389,8 @@ pre,
 
 /* Global Dark Mode Compatibility across all pages & modals */
 @layer utilities {
-  .dark .surface-card {
-    background: var(--surface);
-    border-color: var(--border-subtle);
-    box-shadow:
-      0 1px 2px rgba(0, 0, 0, 0.35),
-      0 12px 30px rgba(0, 0, 0, 0.45);
-  }
-
   .dark .btn-tactile-outline {
-    background: linear-gradient(180deg, #1f2420 0%, #171b18 100%);
-    border-color: #2f3731;
     color: #f2f0ea;
-    box-shadow:
-      0 1px 2px rgba(0, 0, 0, 0.35),
-      inset 0 1px 0 rgba(255, 255, 255, 0.06);
-  }
-
-  .dark .btn-tactile-outline:hover:not(:disabled) {
-    border-color: #425247;
-    background: linear-gradient(180deg, #252b26 0%, #1c201d 100%);
   }
 
   .dark .bg-\[\#F6F5F1\],
@@ -486,5 +489,184 @@ pre,
   .dark .bg-white {
     background: #ffffff !important;
     color: #000000 !important;
+  }
+}
+
+/* Landing page. Type: four sizes only, hierarchy comes from face, weight and colour. */
+.landing {
+  --font-display: var(--font-tiro), ui-serif, Georgia, serif;
+  --font-sans: var(--font-hind), system-ui, sans-serif;
+  --type-display: clamp(2.5rem, max(6.4vw, min(11.7vw, 2.75rem)), 5.5rem);
+  --type-title: 2rem;
+  --type-body: 1.125rem;
+  --type-small: 0.875rem;
+  --photo-ink: #f6f5f1;
+  --photo-shade: 14 20 16;
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  background: var(--bg-warm);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--type-body);
+  line-height: 1.55;
+}
+
+.landing .type-display,
+.landing .type-title {
+  font-family: var(--font-display);
+  font-weight: 400;
+  text-wrap: balance;
+}
+
+.landing .type-display {
+  font-size: var(--type-display);
+  letter-spacing: -0.01em;
+  line-height: 1.08;
+}
+
+.landing .type-title {
+  font-size: var(--type-title);
+  letter-spacing: -0.005em;
+  line-height: 1.2;
+}
+
+.landing .type-small {
+  font-size: var(--type-small);
+  line-height: 1.5;
+}
+
+.landing :is(a, button, summary) {
+  touch-action: manipulation;
+}
+
+.landing :focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
+
+.landing-button {
+  display: inline-flex;
+  min-height: 3.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  padding: 0.5rem 1.75rem;
+  background: var(--accent-contrast);
+  color: var(--photo-ink);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: transform 150ms ease-out;
+}
+
+.landing-button:active {
+  transform: scale(0.97);
+}
+
+.landing-button.is-light {
+  background: var(--photo-ink);
+  color: #264b39;
+}
+
+.landing-button:focus-visible {
+  outline-color: var(--text-primary);
+}
+
+.on-photo .landing-button:focus-visible {
+  outline-color: var(--photo-ink);
+}
+
+.hero-photo {
+  opacity: 0;
+  transition: opacity 0s linear 600ms;
+}
+
+.hero-photo.is-shown {
+  z-index: 1;
+  opacity: 1;
+  transition: opacity 600ms ease-out;
+}
+
+.hero-shade {
+  z-index: 2;
+  background: linear-gradient(
+    to top,
+    rgb(var(--photo-shade) / 0.86),
+    rgb(var(--photo-shade) / 0.64) 45%,
+    rgb(var(--photo-shade) / 0.68)
+  );
+}
+
+/* One page-load moment. Plain CSS, so the text always ends up visible. */
+.hero-reveal {
+  animation: heroReveal 600ms var(--ease-out-strong) both;
+  animation-delay: calc(var(--intro, 0ms) + var(--step, 0ms));
+}
+
+.hero-reveal.is-quiet {
+  animation-name: heroFade;
+}
+
+@keyframes heroReveal {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes heroFade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Shown only when the inline script marks the first visit of a session. */
+.hero-preloader {
+  display: none;
+}
+
+.intro .hero-preloader {
+  display: grid;
+  animation: preloaderOut 200ms ease-out 450ms both;
+}
+
+.intro .landing {
+  --intro: 550ms;
+}
+
+@keyframes preloaderOut {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+.sticky-conversion-bar:not(.is-shown) {
+  visibility: hidden;
+  transition:
+    transform 280ms ease-out,
+    visibility 0s linear 280ms;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.landing) {
+    scroll-behavior: smooth;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro .hero-preloader {
+    display: none;
+  }
+
+  .hero-reveal {
+    animation-name: heroFade;
+    animation-delay: 0ms;
+  }
+
+  .hero-photo,
+  .hero-photo.is-shown,
+  .landing-button,
+  .sticky-conversion-bar,
+  .sticky-conversion-bar:not(.is-shown) {
+    transition: none;
   }
 }
