@@ -386,7 +386,7 @@ export default async function HomePage() {
             {/* Bento 4: Dark-Mode Kitchen Display */}
             <ScrollReveal delayMs={170} className="lg:col-span-7">
               <div className="surface-card-hover flex h-full flex-col justify-between rounded-2xl border border-[#2A312D] bg-[#1C211E] p-6 text-[#F6F5F1] shadow-[0_2px_4px_#1c211e0d,0_14px_34px_#1c211e1f]">
-                <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-3 sm:flex-nowrap">
                   <div>
                     <h3 className="font-display text-xl font-semibold text-[#F6F5F1]">
                       High-contrast kitchen tickets + One-Tap 86 Stock Sync
@@ -396,7 +396,7 @@ export default async function HomePage() {
                       timers and instant Out-of-Stock sync back to guest QR menus.
                     </p>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
+                  <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-300">
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
                     Live 4s
                   </span>
