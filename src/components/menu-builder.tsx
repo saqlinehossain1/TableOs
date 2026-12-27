@@ -13,7 +13,6 @@ import {
   XCircle,
 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { AdminNav } from "./admin-nav";
 import type { AdminRestaurantInfo } from "./admin-dashboard";
 
 export type CategoryDTO = {
@@ -77,11 +76,9 @@ async function resizeImageToWebpDataUrl(file: File): Promise<string> {
 }
 
 export function MenuBuilder({
-  userName,
   restaurant,
   initialCategories,
   initialItems,
-  supportSession,
 }: {
   userName: string;
   restaurant: AdminRestaurantInfo;
@@ -156,22 +153,28 @@ export function MenuBuilder({
 
   async function handleAddCategory(e: React.FormEvent) {
     e.preventDefault();
-    if (!newCategoryName.trim()) return;
+    const trimmed = newCategoryName.trim();
+    if (trimmed.length < 2) {
+      setError("Category name must be at least 2 characters.");
+      return;
+    }
     setAddingCategory(true);
     setError(null);
     try {
       const res = await fetch("/api/admin/categories", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: newCategoryName.trim() }),
+        body: JSON.stringify({ name: trimmed }),
       });
-      const data = await res.json();
-      if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.category) {
         setError(data.error || "Could not create category.");
         return;
       }
       setCategories((prev) => [...prev, data.category]);
       setNewCategoryName("");
+    } catch {
+      setError("Network error while creating category. Please try again.");
     } finally {
       setAddingCategory(false);
     }
@@ -330,24 +333,22 @@ export function MenuBuilder({
   }
 
   return (
-    <div className="min-h-screen bg-transparent">
-      <AdminNav
-        restaurantName={restaurant.name}
-        restaurantSlug={restaurant.slug}
-        accentColor={restaurant.accentColor}
-        logoUrl={restaurant.logoUrl}
-        subscriptionStatus={restaurant.subscriptionStatus}
-        userName={userName}
-        supportSession={supportSession}
-      />
-
-      <main className="mx-auto max-w-7xl space-y-6 px-6 py-8">
+    <div
+      className="min-h-screen bg-transparent"
+      style={
+        {
+          "--restaurant-accent": restaurant.accentColor,
+          "--accent-primary": restaurant.accentColor,
+        } as React.CSSProperties
+      }
+    >
+      <main className="mx-auto max-w-7xl space-y-6 px-6 py-8 pb-24 md:pb-10 md:pl-28">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="font-display text-3xl font-normal tracking-[-0.02em] text-zinc-900">
+            <h2 className="font-display text-3xl font-semibold tracking-[-0.025em] text-[#1C211E]">
               Menu Builder
             </h2>
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-[#5F665E]">
               Manage categories, dish ingredients, variants, and real-time stock
             </p>
           </div>
@@ -369,21 +370,25 @@ export function MenuBuilder({
 
         <div className="grid gap-6 lg:grid-cols-12">
           <aside className="surface-card rounded-2xl p-5 lg:col-span-4">
-            <h3 className="text-sm font-semibold text-zinc-900">Categories</h3>
+            <h3 className="text-sm font-semibold text-[#1C211E]">Categories</h3>
             <form onSubmit={handleAddCategory} className="mt-3 flex gap-2">
               <input
                 type="text"
+                minLength={2}
+                maxLength={50}
+                required
                 value={newCategoryName}
                 onChange={(e) => setNewCategoryName(e.target.value)}
                 placeholder="e.g. Starters, Biryani"
-                className="w-full rounded-lg border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-orange-500"
+                className="w-full rounded-lg border border-[#E1DED4] bg-[#F6F5F1] px-3 py-2 text-sm text-[#1C211E] outline-none focus:border-[#2F5D46]"
               />
               <button
                 type="submit"
                 disabled={addingCategory}
-                className="rounded-lg bg-zinc-900 px-3 py-2 text-xs font-semibold text-white hover:bg-zinc-800 disabled:opacity-50"
+                style={{ backgroundColor: restaurant.accentColor }}
+                className="btn-lift shrink-0 cursor-pointer rounded-lg px-3.5 py-2 text-xs font-semibold text-[#F6F5F1] hover:brightness-95 disabled:opacity-50"
               >
-                Add
+                {addingCategory ? "Adding..." : "Add"}
               </button>
             </form>
 

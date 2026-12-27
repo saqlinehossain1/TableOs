@@ -27,7 +27,7 @@ export function MagicCard({
           aria-hidden="true"
           className="pointer-events-none absolute -inset-px rounded-[inherit] transition-opacity duration-200"
           style={{
-            background: `radial-gradient(240px circle at ${coords.x}px ${coords.y}px, rgba(234, 88, 12, 0.11), transparent 70%)`,
+            background: `radial-gradient(240px circle at ${coords.x}px ${coords.y}px, rgba(47, 93, 70, 0.09), transparent 70%)`,
           }}
         />
       )}
@@ -50,7 +50,7 @@ export function MagicCard({
         onMouseLeave={() => setCoords(null)}
         className={cn(
           "surface-card relative overflow-hidden text-left transition duration-200",
-          !disabled && "hover:-translate-y-0.5 hover:border-orange-300",
+          !disabled && "hover:-translate-y-0.5 hover:border-[#2F5D46]/50",
           className,
         )}
       >
@@ -137,12 +137,14 @@ export function TypingAnimation({
   durationMs = 34,
   className,
   highlightClassName,
+  cursorClassName,
 }: {
   prefixText?: string;
   highlightText: string;
   durationMs?: number;
   className?: string;
   highlightClassName?: string;
+  cursorClassName?: string;
 }) {
   const fullText = `${prefixText}${highlightText}`;
   const [charCount, setCharCount] = useState(0);
@@ -191,6 +193,7 @@ export function TypingAnimation({
         className={cn(
           "ml-1 inline-block h-[0.82em] w-[2.5px] translate-y-[0.06em] rounded-full bg-[#EA580C] align-baseline",
           done ? "animate-pulse opacity-60" : "animate-pulse",
+          cursorClassName,
         )}
       />
     </span>

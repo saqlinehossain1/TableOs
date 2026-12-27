@@ -8,6 +8,7 @@ import {
   ChefHat,
   Clock,
   Flame,
+  GripVertical,
   PackageX,
   RefreshCw,
   Search,
@@ -44,6 +45,7 @@ export function KitchenDashboard({
   restaurant: {
     name: string;
     slug: string;
+    accentColor?: string;
     logoUrl?: string | null;
   };
   staff: {
@@ -67,6 +69,13 @@ export function KitchenDashboard({
   const [mobileLane, setMobileLane] = useState<
     "CONFIRMED" | "PREPARING" | "READY"
   >("CONFIRMED");
+  const [draggingTicket, setDraggingTicket] = useState<{
+    id: string;
+    fromLane: "CONFIRMED" | "PREPARING" | "READY";
+  } | null>(null);
+  const [dragOverLane, setDragOverLane] = useState<
+    "CONFIRMED" | "PREPARING" | "READY" | null
+  >(null);
 
   const prevConfirmedCountRef = useRef(initialBoard.confirmedOrders.length);
 
@@ -186,15 +195,65 @@ export function KitchenDashboard({
   const outOfStockCount = board.menuStockItems.filter((m) => !m.isAvailable).length;
   const isManagerOrOwner = staff.role === "OWNER" || staff.role === "MANAGER";
 
+  function canDropIntoLane(
+    fromLane: "CONFIRMED" | "PREPARING" | "READY",
+    targetLane: "CONFIRMED" | "PREPARING" | "READY",
+  ): boolean {
+    if (fromLane === "CONFIRMED" && targetLane === "PREPARING") return true;
+    if (fromLane === "PREPARING" && targetLane === "READY") return true;
+    return false;
+  }
+
+  function handleLaneDragOver(
+    e: React.DragEvent<HTMLElement>,
+    targetLane: "CONFIRMED" | "PREPARING" | "READY",
+  ) {
+    if (!draggingTicket) return;
+    if (!canDropIntoLane(draggingTicket.fromLane, targetLane)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    if (dragOverLane !== targetLane) {
+      setDragOverLane(targetLane);
+    }
+  }
+
+  async function handleLaneDrop(
+    e: React.DragEvent<HTMLElement>,
+    targetLane: "CONFIRMED" | "PREPARING" | "READY",
+  ) {
+    e.preventDefault();
+    const ticket = draggingTicket;
+    setDraggingTicket(null);
+    setDragOverLane(null);
+    if (!ticket || !canDropIntoLane(ticket.fromLane, targetLane)) return;
+    const nextStatus = targetLane === "PREPARING" ? "PREPARING" : "READY";
+    await updateOrderStatus(ticket.id, nextStatus);
+  }
+
   function renderTicketCard(order: BoardOrderDTO, lane: "CONFIRMED" | "PREPARING" | "READY") {
     const mins = elapsedMinutes(order.confirmedAt || order.createdAt, nowMs);
     const isUrgent = lane !== "READY" && mins >= 20;
     const isWarm = lane !== "READY" && mins >= 10 && mins < 20;
+    const canAdvance = lane === "CONFIRMED" || lane === "PREPARING";
+    const isDragging = draggingTicket?.id === order.id;
 
     return (
       <article
         key={order.id}
+        draggable={canAdvance && busyKey === null}
+        onDragStart={(e) => {
+          if (!canAdvance) return;
+          e.dataTransfer.setData("text/plain", order.id);
+          e.dataTransfer.effectAllowed = "move";
+          setDraggingTicket({ id: order.id, fromLane: lane });
+        }}
+        onDragEnd={() => {
+          setDraggingTicket(null);
+          setDragOverLane(null);
+        }}
         className={`rounded-2xl border p-4 shadow-lg transition ${
+          canAdvance ? "cursor-grab active:cursor-grabbing" : ""
+        } ${isDragging ? "scale-[0.98] opacity-55 ring-2 ring-orange-400/60" : ""} ${
           lane === "READY"
             ? "border-emerald-500/45 bg-slate-900/95 shadow-[0_0_24px_-10px_rgba(16,185,129,0.35)]"
             : isUrgent
@@ -204,9 +263,31 @@ export function KitchenDashboard({
                 : "border-slate-800 bg-slate-900/95"
         }`}
       >
-        <div className="flex items-start justify-between gap-2 border-b border-slate-800 pb-3">
+        <div
+          onClick={() => {
+            if (busyKey !== null) return;
+            if (lane === "CONFIRMED") {
+              void updateOrderStatus(order.id, "PREPARING");
+            } else if (lane === "PREPARING") {
+              void updateOrderStatus(order.id, "READY");
+            }
+          }}
+          title={
+            lane === "CONFIRMED"
+              ? "Click or drag to Preparing"
+              : lane === "PREPARING"
+                ? "Click or drag to Ready"
+                : undefined
+          }
+          className={`flex items-start justify-between gap-2 border-b border-slate-800 pb-3 ${
+            canAdvance ? "cursor-pointer rounded-t-xl transition hover:bg-slate-800/40 -mx-1 px-1" : ""
+          }`}
+        >
           <div>
             <div className="flex items-center gap-2">
+              {canAdvance && (
+                <GripVertical className="h-4 w-4 shrink-0 text-slate-500" />
+              )}
               <span className="font-mono text-lg font-extrabold tabular-nums text-white">
                 #{order.orderNumber}
               </span>
@@ -354,14 +435,24 @@ export function KitchenDashboard({
   }
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-[#09090B] pb-16 text-slate-100">
+    <div
+      className="relative min-h-screen overflow-x-clip bg-[#1C211E] pb-16 text-[#F6F5F1]"
+      style={
+        restaurant.accentColor
+          ? ({
+              "--restaurant-accent": restaurant.accentColor,
+              "--accent-primary": restaurant.accentColor,
+            } as React.CSSProperties)
+          : undefined
+      }
+    >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(ellipse_at_top,rgba(234,88,12,0.12),transparent_70%)]"
+        className="pointer-events-none absolute inset-x-0 top-0 h-64 bg-[radial-gradient(ellipse_at_top,rgba(47,93,70,0.22),transparent_70%)]"
       />
 
       {/* Dark Header */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/90 bg-slate-950/85 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-[#2A312D] bg-[#1C211E]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             {restaurant.logoUrl ? (
@@ -544,8 +635,20 @@ export function KitchenDashboard({
 
             {/* Lane 2: Preparing */}
             <section
-              className={`space-y-3 rounded-3xl border border-slate-800 bg-slate-900/50 p-4 ${
+              onDragOver={(e) => handleLaneDragOver(e, "PREPARING")}
+              onDragLeave={() => {
+                if (dragOverLane === "PREPARING") setDragOverLane(null);
+              }}
+              onDrop={(e) => void handleLaneDrop(e, "PREPARING")}
+              className={`space-y-3 rounded-3xl border p-4 transition-all duration-200 ${
                 mobileLane !== "PREPARING" ? "hidden lg:block" : ""
+              } ${
+                dragOverLane === "PREPARING"
+                  ? "border-sky-400 bg-sky-500/15 ring-2 ring-sky-400/40"
+                  : draggingTicket &&
+                      canDropIntoLane(draggingTicket.fromLane, "PREPARING")
+                    ? "border-dashed border-sky-400/60 bg-slate-900/70"
+                    : "border-slate-800 bg-slate-900/50"
               }`}
             >
               <div className="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -560,6 +663,13 @@ export function KitchenDashboard({
                 </span>
               </div>
 
+              {draggingTicket &&
+                canDropIntoLane(draggingTicket.fromLane, "PREPARING") && (
+                  <div className="rounded-xl border border-dashed border-sky-400/70 bg-sky-500/10 py-2 text-center text-xs font-semibold text-sky-200">
+                    Drop here to Start Cooking
+                  </div>
+                )}
+
               {board.preparingOrders.length === 0 ? (
                 <p className="py-12 text-center text-xs text-slate-500">
                   Nothing cooking right now.
@@ -573,8 +683,20 @@ export function KitchenDashboard({
 
             {/* Lane 3: Ready */}
             <section
-              className={`space-y-3 rounded-3xl border border-slate-800 bg-slate-900/50 p-4 ${
+              onDragOver={(e) => handleLaneDragOver(e, "READY")}
+              onDragLeave={() => {
+                if (dragOverLane === "READY") setDragOverLane(null);
+              }}
+              onDrop={(e) => void handleLaneDrop(e, "READY")}
+              className={`space-y-3 rounded-3xl border p-4 transition-all duration-200 ${
                 mobileLane !== "READY" ? "hidden lg:block" : ""
+              } ${
+                dragOverLane === "READY"
+                  ? "border-emerald-400 bg-emerald-500/15 ring-2 ring-emerald-400/40"
+                  : draggingTicket &&
+                      canDropIntoLane(draggingTicket.fromLane, "READY")
+                    ? "border-dashed border-emerald-400/60 bg-slate-900/70"
+                    : "border-slate-800 bg-slate-900/50"
               }`}
             >
               <div className="flex items-center justify-between border-b border-slate-800 pb-3">
@@ -588,6 +710,13 @@ export function KitchenDashboard({
                   {board.readyOrders.length}
                 </span>
               </div>
+
+              {draggingTicket &&
+                canDropIntoLane(draggingTicket.fromLane, "READY") && (
+                  <div className="rounded-xl border border-dashed border-emerald-400/70 bg-emerald-500/10 py-2 text-center text-xs font-semibold text-emerald-200">
+                    Drop here to Mark Ready
+                  </div>
+                )}
 
               {board.readyOrders.length === 0 ? (
                 <p className="py-12 text-center text-xs text-slate-500">

@@ -1,6 +1,7 @@
 import {
   boolean,
   integer,
+  jsonb,
   numeric,
   pgEnum,
   pgTable,
@@ -8,6 +9,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { FloorLayoutData } from "@/lib/floor-layout";
 
 export const globalRoleEnum = pgEnum("global_role", ["SUPER_ADMIN", "USER"]);
 
@@ -59,6 +61,7 @@ export const restaurants = pgTable("restaurants", {
   vatPercent: numeric("vat_percent", { precision: 5, scale: 2 })
     .notNull()
     .default("0.00"),
+  floorLayout: jsonb("floor_layout").$type<FloorLayoutData>(),
   subscriptionPlan: subscriptionPlanEnum("subscription_plan")
     .notNull()
     .default("TRIAL"),

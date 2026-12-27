@@ -36,12 +36,12 @@ export function HeroInteractivePreview() {
   const [role, setRole] = useState<PreviewRole>("guest");
 
   return (
-    <div className="surface-card rounded-3xl bg-[#F4F1EC]/95 p-4 sm:p-6">
+    <div className="rounded-3xl border border-[#E1DED4] bg-[#EDEBE4]/80 p-4 shadow-[0_1px_2px_#1c211e0a,0_10px_28px_#1c211e12] sm:p-6">
       {/* Interactive Role Preview Switcher */}
       <div
         role="tablist"
         aria-label="TableOS platform live preview"
-        className="mb-4 grid grid-cols-4 gap-1.5 rounded-2xl border border-zinc-200/90 bg-white p-1.5 shadow-2xs"
+        className="mb-4 grid grid-cols-4 gap-1.5 rounded-2xl border border-[#E1DED4] bg-[#FBFAF7] p-1.5 shadow-2xs"
       >
         {ROLE_TABS.map((tab) => {
           const Icon = tab.icon;
@@ -53,10 +53,10 @@ export function HeroInteractivePreview() {
               role="tab"
               aria-selected={active}
               onClick={() => setRole(tab.id)}
-              className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11px] font-medium tracking-[0.03em] transition duration-200 ${
+              className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-[11px] font-semibold transition duration-200 ${
                 active
-                  ? "bg-zinc-900 text-white shadow-xs"
-                  : "text-zinc-600 hover:bg-[#FAF8F5] hover:text-zinc-900"
+                  ? "bg-[#2F5D46] text-[#F6F5F1] shadow-xs"
+                  : "text-[#5F665E] hover:bg-[#EDEBE4]/60 hover:text-[#1C211E]"
               }`}
             >
               <Icon className="h-3.5 w-3.5 shrink-0" />
@@ -352,50 +352,50 @@ export function LandingMetricsRow() {
       className="mx-auto max-w-7xl px-6 pb-8 pt-2"
     >
       <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-        <MagicCard className="rounded-2xl p-5">
-          <p className="text-xs font-medium text-zinc-500">
+        <MagicCard className="rounded-2xl border-[#E1DED4] bg-[#FBFAF7] p-5">
+          <p className="text-xs font-medium text-[#5F665E]">
             Guest Modules in QR Hub
           </p>
-          <p className="mt-1.5 text-3xl font-semibold tracking-[-0.02em] tabular-nums text-zinc-900">
+          <p className="font-display mt-1.5 text-3xl font-semibold tracking-[-0.02em] tabular-nums text-[#1C211E]">
             <NumberTicker value={6} />
           </p>
-          <p className="mt-1 text-xs font-normal leading-relaxed text-zinc-500">
+          <p className="mt-1 text-xs font-normal leading-relaxed text-[#5F665E]">
             Menu, Waiter, Wi-Fi, Games, Split, Review
           </p>
         </MagicCard>
 
-        <MagicCard className="rounded-2xl p-5">
-          <p className="text-xs font-medium text-zinc-500">
+        <MagicCard className="rounded-2xl border-[#E1DED4] bg-[#FBFAF7] p-5">
+          <p className="text-xs font-medium text-[#5F665E]">
             Waiter Verification Gate
           </p>
-          <p className="mt-1.5 text-3xl font-semibold tracking-[-0.02em] tabular-nums text-emerald-700">
+          <p className="font-display mt-1.5 text-3xl font-semibold tracking-[-0.02em] tabular-nums text-[#2F5D46]">
             <NumberTicker value={100} suffix="%" />
           </p>
-          <p className="mt-1 text-xs font-normal leading-relaxed text-zinc-500">
+          <p className="mt-1 text-xs font-normal leading-relaxed text-[#5F665E]">
             Zero fake kitchen tickets
           </p>
         </MagicCard>
 
-        <MagicCard className="rounded-2xl p-5">
-          <p className="text-xs font-medium text-zinc-500">
+        <MagicCard className="rounded-2xl border-[#E1DED4] bg-[#FBFAF7] p-5">
+          <p className="text-xs font-medium text-[#5F665E]">
             Staff PIN Login Time
           </p>
-          <p className="mt-1.5 text-3xl font-semibold tracking-[-0.02em] tabular-nums text-[#C2410C]">
+          <p className="font-display mt-1.5 text-3xl font-semibold tracking-[-0.02em] tabular-nums text-[#2F5D46]">
             <NumberTicker value={4} suffix=" Digits" />
           </p>
-          <p className="mt-1 text-xs font-normal leading-relaxed text-zinc-500">
+          <p className="mt-1 text-xs font-normal leading-relaxed text-[#5F665E]">
             Shared-tablet ready shift access
           </p>
         </MagicCard>
 
-        <MagicCard className="rounded-2xl p-5">
-          <p className="text-xs font-medium text-zinc-500">
+        <MagicCard className="rounded-2xl border-[#E1DED4] bg-[#FBFAF7] p-5">
+          <p className="text-xs font-medium text-[#5F665E]">
             Guest App Download Required
           </p>
-          <p className="mt-1.5 text-3xl font-semibold tracking-[-0.02em] tabular-nums text-zinc-900">
+          <p className="font-display mt-1.5 text-3xl font-semibold tracking-[-0.02em] tabular-nums text-[#1C211E]">
             <NumberTicker value={0} prefix="৳" />
           </p>
-          <p className="mt-1 text-xs font-normal leading-relaxed text-zinc-500">
+          <p className="mt-1 text-xs font-normal leading-relaxed text-[#5F665E]">
             Instant EN / বাংলা mobile browser UI
           </p>
         </MagicCard>

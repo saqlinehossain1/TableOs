@@ -7,6 +7,7 @@ import { useState } from "react";
 import { BlurFade } from "@/components/motion-primitives";
 import { ButtonSpinner } from "@/components/ui/loaders";
 import { MagicCard, ShimmerButton } from "@/components/ui/magic-ui";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -42,21 +43,19 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="relative flex min-h-screen flex-col justify-center overflow-hidden bg-[#FAF8F5] px-5 py-10">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[540px] -translate-x-1/2 rounded-full bg-gradient-to-r from-[#EA580C]/14 via-amber-300/12 to-emerald-400/10 blur-3xl"
-      />
-
+    <main className="relative flex min-h-screen flex-col justify-center overflow-hidden bg-transparent px-5 py-10">
       <div className="relative mx-auto w-full max-w-md">
         <BlurFade>
-          <Link
-            href="/"
-            className="mb-6 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-1 py-0.5 text-sm font-semibold text-zinc-600 transition hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to home
-          </Link>
+          <div className="mb-6 flex items-center justify-between">
+            <Link
+              href="/"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-1 py-0.5 text-sm font-semibold text-[#5F665E] transition hover:text-[#1C211E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D46]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to home
+            </Link>
+            <ThemeToggle />
+          </div>
 
           <MagicCard className="rounded-3xl p-6 sm:p-8">
             <div className="flex items-start justify-between gap-3">
@@ -65,18 +64,18 @@ export default function LoginPage() {
                   <QrCode className="h-5 w-5" />
                 </div>
                 <div>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#FFF7ED] px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.03em] text-[#C2410C]">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E3EAE4] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#2F5D46]">
                     <ShieldCheck className="h-3 w-3" />
                     Owner &amp; Admin Portal
                   </span>
-                  <h1 className="font-display mt-1 text-2xl font-bold tracking-[-0.02em] text-zinc-900">
+                  <h1 className="font-display mt-1 text-2xl font-semibold tracking-[-0.02em] text-[#1C211E]">
                     Sign in to TableOS
                   </h1>
                 </div>
               </div>
             </div>
 
-            <p className="mt-2 text-xs leading-[1.55] text-zinc-500">
+            <p className="mt-2 text-xs leading-[1.55] text-[#5F665E]">
               Access your restaurant dashboard, 2D floor map, paid sales
               Z-Report, or TableOS Super Admin console.
             </p>

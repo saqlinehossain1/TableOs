@@ -13,8 +13,6 @@ import {
   Crown,
   Droplets,
   HelpCircle,
-  LayoutGrid,
-  Map as MapIcon,
   Power,
   Receipt,
   RefreshCw,
@@ -29,6 +27,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LogoutButton } from "@/components/logout-button";
 import { BlurFade } from "@/components/motion-primitives";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { ButtonSpinner } from "@/components/ui/loaders";
 import {
   BorderBeamCard,
@@ -106,7 +105,6 @@ export function WaiterDashboard({
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [refreshing, setRefreshing] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [tableViewMode, setTableViewMode] = useState<"grid" | "map">("grid");
   const [prepByOrderId, setPrepByOrderId] = useState<Record<string, number>>(
     {},
   );
@@ -299,18 +297,21 @@ export function WaiterDashboard({
   const isManagerOrOwner = staff.role === "OWNER" || staff.role === "MANAGER";
 
   return (
-    <div className="relative min-h-screen overflow-x-clip bg-[#FAF8F5] pb-16">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-72 bg-[radial-gradient(ellipse_at_top,rgba(234,88,12,0.08),transparent_70%)]"
-      />
-
+    <div
+      className="relative min-h-screen overflow-x-clip bg-transparent pb-16"
+      style={
+        {
+          "--restaurant-accent": restaurant.accentColor,
+          "--accent-primary": restaurant.accentColor,
+        } as React.CSSProperties
+      }
+    >
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/85 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-[#E1DED4] bg-[#F6F5F1]/90 backdrop-blur-sm">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-3">
             {restaurant.logoUrl ? (
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-white p-0.5 shadow-sm">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E1DED4] bg-[#FBFAF7] p-0.5 shadow-sm">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={restaurant.logoUrl}
@@ -328,21 +329,22 @@ export function WaiterDashboard({
             )}
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="font-display text-lg font-bold tracking-[-0.02em] text-zinc-900">
+                <h1 className="font-display text-xl font-semibold tracking-[-0.02em] text-[#1C211E]">
                   Waiter Portal — {restaurant.name}
                 </h1>
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 font-mono text-[11px] font-semibold tracking-[0.03em] text-emerald-700">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-500" />
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E3EAE4] px-2.5 py-0.5 text-[11px] font-semibold text-[#2F5D46]">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#2F5D46]" />
                   Live 5s
                 </span>
               </div>
-              <p className="font-mono text-xs text-zinc-500">
+              <p className="font-mono text-xs text-[#5F665E]">
                 {staff.name} · {staff.role}
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <ThemeToggle />
             <button
               type="button"
               onClick={() => setSoundEnabled((prev) => !prev)}
@@ -880,45 +882,16 @@ export function WaiterDashboard({
           {/* Right Column: Live Table Status & Session Reset */}
           <div className="lg:col-span-5">
             <section className="surface-card rounded-2xl p-5">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 pb-3">
-                <div>
-                  <h2 className="font-display text-base font-bold text-zinc-900">
-                    Live Floor Status
-                  </h2>
-                  <p className="text-xs text-zinc-500">
-                    Tap any table to inspect orders, bill &amp; reset session
-                  </p>
-                </div>
-                <div className="flex items-center gap-1 rounded-xl border border-zinc-200 bg-[#FAF8F5] p-1">
-                  <button
-                    type="button"
-                    onClick={() => setTableViewMode("grid")}
-                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                      tableViewMode === "grid"
-                        ? "bg-white text-zinc-900 shadow-xs"
-                        : "text-zinc-500"
-                    }`}
-                  >
-                    <LayoutGrid className="h-3.5 w-3.5" />
-                    Grid
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTableViewMode("map")}
-                    className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                      tableViewMode === "map"
-                        ? "bg-white text-zinc-900 shadow-xs"
-                        : "text-zinc-500"
-                    }`}
-                  >
-                    <MapIcon className="h-3.5 w-3.5" />
-                    2D Map
-                  </button>
-                </div>
+              <div className="border-b border-zinc-100 pb-3">
+                <h2 className="font-display text-base font-bold text-zinc-900">
+                  Live Table Status
+                </h2>
+                <p className="text-xs text-zinc-500">
+                  Tap any table to inspect orders, bill &amp; reset session
+                </p>
               </div>
 
-              {tableViewMode === "grid" ? (
-                <div className="mt-4 grid grid-cols-2 gap-3">
+              <div className="mt-4 grid grid-cols-2 gap-3">
                   {board.tables.map((table) => {
                     const hasAlert =
                       table.openCallCount > 0 || table.pendingCount > 0;
@@ -994,49 +967,6 @@ export function WaiterDashboard({
                     );
                   })}
                 </div>
-              ) : (
-                <div className="relative mt-4 h-[340px] w-full overflow-hidden rounded-2xl border border-zinc-200 bg-[radial-gradient(#d4d4d8_1px,transparent_1px)] [background-size:18px_18px] bg-[#FAF8F5]">
-                  {board.tables.map((table) => {
-                    const hasAlert =
-                      table.openCallCount > 0 || table.pendingCount > 0;
-                    const isVerified =
-                      table.activeSession?.status === "CONFIRMED_ACTIVE";
-                    return (
-                      <button
-                        key={table.id}
-                        type="button"
-                        onClick={() => {
-                          setSelectedTableId(table.id);
-                          setConfirmCloseSessionId(null);
-                        }}
-                        style={{ left: `${table.posX}%`, top: `${table.posY}%` }}
-                        className={`absolute -translate-x-1/2 -translate-y-1/2 border px-2.5 py-2 text-center shadow-sm transition hover:scale-105 ${
-                          table.shape === "ROUND"
-                            ? "rounded-full"
-                            : "rounded-xl"
-                        } ${
-                          hasAlert
-                            ? "border-rose-500 bg-rose-100 text-rose-900 animate-pulse"
-                            : isVerified
-                              ? "border-emerald-500 bg-emerald-100 text-emerald-900"
-                              : table.activeSession
-                                ? "border-amber-400 bg-amber-100 text-amber-900"
-                                : "border-zinc-300 bg-white text-zinc-700"
-                        }`}
-                      >
-                        <p className="text-[11px] font-extrabold leading-tight">
-                          {table.tableLabel}
-                        </p>
-                        <p className="font-mono text-[10px]">
-                          {table.totalBillAmount > 0
-                            ? `৳${table.totalBillAmount.toFixed(0)}`
-                            : `${table.capacity}p`}
-                        </p>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
             </section>
           </div>
         </div>

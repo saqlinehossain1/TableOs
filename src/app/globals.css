@@ -1,18 +1,32 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --bg-warm: #faf8f5;
-  --surface: #ffffff;
-  --surface-low: #f4f1ec;
-  --surface-container: #ede9e2;
-  --text-primary: #18181b;
-  --text-muted: #71717a;
-  --accent-primary: #ea580c;
-  --accent-contrast: #c2410c;
-  --border-subtle: #e4e4e7;
-  --font-display: var(--font-instrument-serif), Georgia, serif;
+  --bg-warm: #f6f5f1;
+  --surface: #fbfaf7;
+  --surface-low: #edebe4;
+  --surface-container: #e3eae4;
+  --text-primary: #1c211e;
+  --text-muted: #5f665e;
+  --accent-primary: #2f5d46;
+  --accent-contrast: #264b39;
+  --border-subtle: #e1ded4;
+  --font-display: "Fraunces Variable", "Fraunces", ui-serif, Georgia, serif;
   --font-sans: var(--font-dm-sans), var(--font-noto-bengali), system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", var(--font-noto-bengali), ui-monospace, SFMono-Regular, monospace;
+}
+
+.dark {
+  --bg-warm: #121513;
+  --surface: #1a1e1b;
+  --surface-low: #222723;
+  --surface-container: #24382d;
+  --text-primary: #f2f0ea;
+  --text-muted: #a3aba5;
+  --accent-primary: #3d7a5c;
+  --accent-contrast: #2f5d46;
+  --border-subtle: #2b322d;
 }
 
 @theme inline {
@@ -33,22 +47,62 @@ body {
 
 .font-display {
   font-family: var(--font-display);
-  font-weight: 400;
 }
 
 h1 {
   font-family: var(--font-display);
-  font-weight: 400;
-  letter-spacing: -0.02em;
-  line-height: 1.08;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  line-height: 1.02;
 }
 
 h2 {
-  letter-spacing: -0.018em;
+  letter-spacing: -0.025em;
 }
 
 h3 {
-  letter-spacing: -0.012em;
+  letter-spacing: -0.015em;
+}
+
+/* Loamwell-inspired Scroll Reveal, Lift Button, and Sticky Bar */
+.reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 280ms ease-out,
+    transform 280ms ease-out;
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.btn-lift {
+  transition:
+    transform 150ms ease-out,
+    box-shadow 150ms ease-out,
+    background-color 150ms ease-out;
+}
+
+.btn-lift:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow:
+    0 2px 4px rgba(28, 33, 30, 0.06),
+    0 14px 34px rgba(28, 33, 30, 0.14);
+}
+
+.btn-lift:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+.sticky-conversion-bar {
+  transform: translateY(115%);
+  transition: transform 280ms ease-out;
+}
+
+.sticky-conversion-bar.is-shown {
+  transform: translateY(0);
 }
 
 code,
@@ -70,14 +124,13 @@ pre,
   scrollbar-width: none;
 }
 
-/* Tactile SaaS Depth & Layered Surfaces */
+/* Tactile SaaS Depth & Layered Surfaces (Loamwell Warm Linen System) */
 .surface-card {
-  background: #ffffff;
-  border: 1px solid rgba(228, 228, 231, 0.9);
+  background: #fbfaf7;
+  border: 1px solid #e1ded4;
   box-shadow:
-    0 1px 2px rgba(24, 24, 27, 0.04),
-    0 8px 20px -10px rgba(24, 24, 27, 0.08),
-    inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    0 1px 2px rgba(28, 33, 30, 0.04),
+    0 10px 28px rgba(28, 33, 30, 0.07);
 }
 
 .surface-card-hover {
@@ -90,33 +143,33 @@ pre,
 .surface-card-hover:hover {
   transform: translateY(-2px);
   box-shadow:
-    0 4px 10px -2px rgba(24, 24, 27, 0.06),
-    0 18px 34px -14px rgba(24, 24, 27, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    0 2px 4px rgba(28, 33, 30, 0.06),
+    0 14px 34px rgba(28, 33, 30, 0.12);
 }
 
 .btn-tactile-primary {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(180deg, #ea580c 0%, #c2410c 100%);
-  color: #ffffff;
+  background: var(--restaurant-accent, var(--accent-primary));
+  color: #f6f5f1;
   box-shadow:
-    0 1px 2px rgba(24, 24, 27, 0.14),
-    0 8px 18px -6px rgba(194, 65, 12, 0.48),
-    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    0 1px 2px rgba(28, 33, 30, 0.08),
+    0 10px 28px rgba(28, 33, 30, 0.14),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
   transition:
-    transform 150ms cubic-bezier(0.2, 0, 0, 1),
-    box-shadow 150ms cubic-bezier(0.2, 0, 0, 1),
-    filter 150ms ease;
+    transform 150ms ease-out,
+    box-shadow 150ms ease-out,
+    background-color 150ms ease-out,
+    filter 150ms ease-out;
 }
 
 .btn-tactile-primary:hover:not(:disabled) {
-  transform: translateY(-1px);
+  transform: translateY(-2px);
   filter: brightness(1.04);
   box-shadow:
-    0 2px 4px rgba(24, 24, 27, 0.16),
-    0 12px 24px -6px rgba(194, 65, 12, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.34);
+    0 2px 4px rgba(28, 33, 30, 0.1),
+    0 14px 34px rgba(28, 33, 30, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
 }
 
 .btn-tactile-primary:active:not(:disabled) {
@@ -247,6 +300,21 @@ pre,
   animation: blurSlideUp 580ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
+@keyframes adminPageIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-admin-page-in {
+  animation: adminPageIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 .animate-shimmer {
   background: linear-gradient(90deg, #ede9e2 25%, #faf8f5 50%, #ede9e2 75%);
   background-size: 200% 100%;
@@ -286,5 +354,137 @@ pre,
   .animate-shimmer,
   .animate-btn-sheen {
     animation: none !important;
+  }
+
+  .reveal,
+  .reveal.is-visible,
+  .btn-lift,
+  .sticky-conversion-bar {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
+
+/* Global Dark Mode Compatibility across all pages & modals */
+@layer utilities {
+  .dark .surface-card {
+    background: var(--surface);
+    border-color: var(--border-subtle);
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.35),
+      0 12px 30px rgba(0, 0, 0, 0.45);
+  }
+
+  .dark .btn-tactile-outline {
+    background: linear-gradient(180deg, #1f2420 0%, #171b18 100%);
+    border-color: #2f3731;
+    color: #f2f0ea;
+    box-shadow:
+      0 1px 2px rgba(0, 0, 0, 0.35),
+      inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  .dark .btn-tactile-outline:hover:not(:disabled) {
+    border-color: #425247;
+    background: linear-gradient(180deg, #252b26 0%, #1c201d 100%);
+  }
+
+  .dark .bg-\[\#F6F5F1\],
+  .dark .bg-\[\#FAF8F5\],
+  .dark .bg-\[\#F6F5F1\]\/90,
+  .dark .bg-\[\#FAF8F5\]\/95,
+  .dark .bg-\[\#FAF8F5\]\/85,
+  .dark .bg-\[\#FAF8F5\]\/60 {
+    background-color: var(--bg-warm);
+  }
+
+  .dark .bg-\[\#F6F5F1\]\/90,
+  .dark .bg-\[\#FAF8F5\]\/95,
+  .dark .bg-\[\#FAF8F5\]\/85 {
+    background-color: rgba(18, 21, 19, 0.88);
+  }
+
+  .dark .bg-\[\#FBFAF7\],
+  .dark .bg-\[\#FBFAF7\]\/95,
+  .dark .bg-\[\#FBFAF7\]\/85,
+  .dark .bg-white,
+  .dark .bg-white\/95,
+  .dark .bg-white\/85 {
+    background-color: var(--surface);
+  }
+
+  .dark .bg-\[\#FBFAF7\]\/95,
+  .dark .bg-white\/95,
+  .dark .bg-white\/85 {
+    background-color: rgba(26, 30, 27, 0.92);
+  }
+
+  .dark .bg-\[\#EDEBE4\],
+  .dark .bg-\[\#EDEBE4\]\/45,
+  .dark .bg-\[\#EDEBE4\]\/50,
+  .dark .bg-\[\#EDEBE4\]\/80,
+  .dark .bg-\[\#F4F1EC\] {
+    background-color: var(--surface-low);
+  }
+
+  .dark .bg-\[\#EDEBE4\]\/45,
+  .dark .bg-\[\#EDEBE4\]\/50 {
+    background-color: rgba(34, 39, 35, 0.65);
+  }
+
+  .dark .bg-\[\#E3EAE4\],
+  .dark .bg-\[\#E3EAE4\]\/60,
+  .dark .bg-\[\#E3EAE4\]\/70,
+  .dark .bg-\[\#E3EAE4\]\/45 {
+    background-color: rgba(47, 93, 70, 0.25);
+  }
+
+  .dark .text-\[\#1C211E\],
+  .dark .text-zinc-900,
+  .dark .text-zinc-800 {
+    color: var(--text-primary);
+  }
+
+  .dark .text-\[\#5F665E\],
+  .dark .text-zinc-700,
+  .dark .text-zinc-600,
+  .dark .text-zinc-500,
+  .dark .text-zinc-400 {
+    color: var(--text-muted);
+  }
+
+  .dark .text-\[\#2F5D46\] {
+    color: #78b997;
+  }
+
+  .dark .border-\[\#E1DED4\],
+  .dark .border-zinc-200,
+  .dark .border-zinc-200\/80,
+  .dark .border-zinc-100,
+  .dark .divide-zinc-100 > :not(:last-child),
+  .dark .divide-\[\#E1DED4\] > :not(:last-child) {
+    border-color: var(--border-subtle);
+  }
+}
+
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+.dark select,
+.dark textarea {
+  color: var(--text-primary);
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #757e77;
+}
+
+@media print {
+  .dark,
+  .dark body,
+  .dark .bg-\[\#FBFAF7\],
+  .dark .bg-white {
+    background: #ffffff !important;
+    color: #000000 !important;
   }
 }

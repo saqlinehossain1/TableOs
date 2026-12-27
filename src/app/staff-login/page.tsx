@@ -7,6 +7,7 @@ import { useState } from "react";
 import { BlurFade } from "@/components/motion-primitives";
 import { ButtonSpinner } from "@/components/ui/loaders";
 import { MagicCard, ShimmerButton } from "@/components/ui/magic-ui";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const KEYPAD = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
@@ -61,39 +62,37 @@ export default function StaffLoginPage() {
   }
 
   return (
-    <main className="relative flex min-h-screen flex-col justify-center overflow-hidden bg-[#FAF8F5] px-5 py-8">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[480px] -translate-x-1/2 rounded-full bg-gradient-to-r from-[#EA580C]/14 via-amber-300/12 to-emerald-400/10 blur-3xl"
-      />
-
+    <main className="relative flex min-h-screen flex-col justify-center overflow-hidden bg-transparent px-5 py-8">
       <div className="relative mx-auto w-full max-w-sm">
         <BlurFade>
-          <Link
-            href="/"
-            className="mb-5 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-1 py-0.5 text-sm font-semibold text-zinc-600 transition hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C]"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to home
-          </Link>
+          <div className="mb-5 flex items-center justify-between">
+            <Link
+              href="/"
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-1 py-0.5 text-sm font-semibold text-[#5F665E] transition hover:text-[#1C211E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D46]"
+            >
+              <ArrowLeft className="h-4 w-4" />
+              Back to home
+            </Link>
+            <ThemeToggle />
+          </div>
 
           <MagicCard className="rounded-3xl p-6">
             <div className="flex items-start gap-3">
-              <div className="btn-tactile-dark flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl">
+              <div className="btn-tactile-primary flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl">
                 <KeyRound className="h-4 w-4" />
               </div>
               <div>
-                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.03em] text-emerald-700">
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#E3EAE4] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#2F5D46]">
                   <ShieldCheck className="h-3 w-3" />
                   Shift PIN Terminal
                 </span>
-                <h1 className="font-display mt-1 text-xl font-bold tracking-[-0.02em] text-zinc-900">
+                <h1 className="font-display mt-1 text-2xl font-semibold tracking-[-0.02em] text-[#1C211E]">
                   Waiter &amp; Kitchen PIN
                 </h1>
               </div>
             </div>
 
-            <p className="mt-2 text-xs leading-[1.55] text-zinc-500">
+            <p className="mt-2 text-xs leading-[1.55] text-[#5F665E]">
               Enter your restaurant code and 4-digit staff PIN to unlock your
               shift portal.
             </p>

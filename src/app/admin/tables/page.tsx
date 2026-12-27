@@ -7,6 +7,7 @@ import { getDb } from "@/db";
 import { restaurants, restaurantTables } from "@/db/schema";
 import { getVerifiedSession, resolveRedirectPath } from "@/lib/auth";
 import { decryptText } from "@/lib/crypto";
+import { normalizeFloorLayout } from "@/lib/floor-layout";
 
 export const metadata: Metadata = {
   title: "Tables & QR",
@@ -79,6 +80,7 @@ export default async function AdminTablesPage() {
       userName={session.staff.name}
       restaurant={restaurantInfo}
       initialTables={tableDTOs}
+      initialFloorLayout={normalizeFloorLayout(restaurant.floorLayout)}
       supportSession={
         session.supportSession
           ? { impersonatorName: session.supportSession.impersonatorName }

@@ -25,11 +25,7 @@ export default async function SuspendedPage() {
   }
 
   return (
-    <main className="relative flex min-h-screen flex-col justify-center overflow-hidden bg-[#FAF8F5] px-5 py-10">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[500px] -translate-x-1/2 rounded-full bg-gradient-to-r from-rose-300/20 via-amber-200/14 to-zinc-200/20 blur-3xl"
-      />
+    <main className="relative flex min-h-screen flex-col justify-center overflow-hidden bg-transparent px-5 py-10">
       <div className="relative mx-auto w-full max-w-lg">
         <BlurFade>
           <MagicCard className="rounded-3xl border-rose-200 p-7 text-center sm:p-8">
@@ -37,15 +33,15 @@ export default async function SuspendedPage() {
               <ShieldAlert className="h-6 w-6" />
             </div>
 
-            <span className="mt-4 inline-flex items-center rounded-full bg-rose-50 px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.03em] text-rose-700">
+            <span className="mt-4 inline-flex items-center rounded-full bg-rose-50 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-rose-700">
               Subscription Paused
             </span>
 
-            <h1 className="font-display mt-3 text-2xl font-bold tracking-[-0.02em] text-zinc-900">
+            <h1 className="font-display mt-3 text-2xl font-semibold tracking-[-0.02em] text-[#1C211E]">
               Workspace Temporarily Suspended
             </h1>
 
-            <p className="mx-auto mt-2.5 max-w-[46ch] text-sm leading-[1.6] text-zinc-600">
+            <p className="mx-auto mt-2.5 max-w-[46ch] text-sm leading-[1.6] text-[#5F665E]">
               Access for{" "}
               <span className="font-semibold text-zinc-900">
                 {session.restaurant.name}

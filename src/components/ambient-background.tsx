@@ -17,10 +17,10 @@ type Fleck = {
 };
 
 const FLECK_COLORS = [
+  "47, 93, 70",    // Botanical Forest Green
   "234, 88, 12",   // TableOS Terracotta
-  "245, 158, 11",  // Warm Amber
-  "16, 185, 129",  // Emerald
-  "113, 113, 122", // Warm Stone
+  "217, 119, 6",   // Warm Amber
+  "95, 102, 94",   // Muted Olive Stone
 ];
 
 /**
@@ -207,7 +207,7 @@ export function AmbientBackground() {
 
       {/* Fine paper/stone grain overlay */}
       <div
-        className="absolute inset-0 opacity-[0.035] mix-blend-multiply"
+        className="absolute inset-0 opacity-[0.035] mix-blend-multiply dark:opacity-[0.05] dark:mix-blend-soft-light"
         style={{
           backgroundImage: `url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E")`,
           backgroundRepeat: "repeat",

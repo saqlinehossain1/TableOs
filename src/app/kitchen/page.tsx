@@ -32,6 +32,7 @@ export default async function KitchenPortalPage() {
       restaurant={{
         name: session.restaurant.name,
         slug: session.restaurant.slug,
+        accentColor: session.restaurant.accentColor,
         logoUrl: session.restaurant.logoUrl,
       }}
       staff={session.staff}

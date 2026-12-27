@@ -38,6 +38,7 @@ import {
   GuestWifiPanel,
 } from "@/components/guest-lounge-modal";
 import { BlurFade } from "@/components/motion-primitives";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { MagicCard } from "@/components/ui/magic-ui";
 import { ButtonSpinner } from "@/components/ui/loaders";
 import type {
@@ -691,13 +692,21 @@ export function CustomerMenu({
   ];
 
   return (
-    <div className="mx-auto min-h-screen max-w-md bg-transparent pb-28">
+    <div
+      className="mx-auto min-h-screen max-w-md bg-transparent pb-28"
+      style={
+        {
+          "--restaurant-accent": restaurant.accentColor,
+          "--accent-primary": restaurant.accentColor,
+        } as React.CSSProperties
+      }
+    >
       {/* 1. Compact Header */}
-      <header className="sticky top-0 z-30 flex flex-col gap-2.5 border-b border-zinc-200/80 bg-white/85 px-4 py-3.5 backdrop-blur-md print:hidden">
+      <header className="sticky top-0 z-30 flex flex-col gap-2.5 border-b border-[#E1DED4] bg-[#F6F5F1]/90 px-4 py-3.5 backdrop-blur-sm print:hidden">
         <div className="flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2.5">
             {restaurant.logoUrl ? (
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-zinc-200 bg-white p-0.5 shadow-xs">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-[#E1DED4] bg-[#FBFAF7] p-0.5 shadow-xs">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src={restaurant.logoUrl}
@@ -714,7 +723,7 @@ export function CustomerMenu({
               </div>
             )}
             <div className="min-w-0">
-              <h1 className="font-display truncate text-xl font-normal text-zinc-900">
+              <h1 className="font-display truncate text-xl font-semibold text-[#1C211E]">
                 {restaurant.name}
               </h1>
               <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -743,14 +752,17 @@ export function CustomerMenu({
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setLang((prev) => (prev === "en" ? "bn" : "en"))}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-200 bg-[#FAF8F5] px-3 py-1 text-xs font-semibold text-zinc-900 transition hover:bg-[#F4F1EC]"
-          >
-            <Globe className="h-3.5 w-3.5 text-zinc-500" />
-            {lang === "en" ? "EN / বাংলা" : "বাংলা / EN"}
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <ThemeToggle className="h-8 w-8 rounded-full" />
+            <button
+              type="button"
+              onClick={() => setLang((prev) => (prev === "en" ? "bn" : "en"))}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full border border-zinc-200 bg-[#FAF8F5] px-3 py-1 text-xs font-semibold text-zinc-900 transition hover:bg-[#F4F1EC]"
+            >
+              <Globe className="h-3.5 w-3.5 text-zinc-500" />
+              {lang === "en" ? "EN / বাংলা" : "বাংলা / EN"}
+            </button>
+          </div>
         </div>
 
         {table.isReserved && (

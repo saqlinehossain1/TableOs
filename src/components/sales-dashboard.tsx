@@ -11,7 +11,6 @@ import {
   Smartphone,
 } from "lucide-react";
 import { useState } from "react";
-import { AdminNav } from "@/components/admin-nav";
 import type { AdminRestaurantInfo } from "@/components/admin-dashboard";
 import { BlurFade } from "@/components/motion-primitives";
 import {
@@ -26,10 +25,8 @@ import type {
 } from "@/lib/sales-analytics";
 
 export function SalesDashboard({
-  userName,
   restaurant,
   initialReport,
-  supportSession,
 }: {
   userName: string;
   restaurant: AdminRestaurantInfo;
@@ -87,26 +84,24 @@ export function SalesDashboard({
   );
 
   return (
-    <div className="min-h-screen bg-transparent">
-      <AdminNav
-        restaurantName={restaurant.name}
-        restaurantSlug={restaurant.slug}
-        accentColor={restaurant.accentColor}
-        logoUrl={restaurant.logoUrl}
-        subscriptionStatus={restaurant.subscriptionStatus}
-        userName={userName}
-        supportSession={supportSession}
-      />
-
-      <main className="mx-auto max-w-7xl space-y-6 px-6 py-8">
+    <div
+      className="min-h-screen bg-transparent"
+      style={
+        {
+          "--restaurant-accent": restaurant.accentColor,
+          "--accent-primary": restaurant.accentColor,
+        } as React.CSSProperties
+      }
+    >
+      <main className="mx-auto max-w-7xl space-y-6 px-6 py-8 pb-24 md:pb-10 md:pl-28">
         {/* Action Header Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
           <div>
             <div className="flex items-center gap-2">
-              <h2 className="font-display text-3xl font-normal tracking-[-0.02em] text-zinc-900">
+              <h2 className="font-display text-3xl font-semibold tracking-[-0.025em] text-[#1C211E]">
                 Sales &amp; Z-Report
               </h2>
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700">
+              <span className="inline-flex items-center gap-1 rounded-full bg-[#E3EAE4] px-2.5 py-0.5 text-[11px] font-semibold text-[#2F5D46]">
                 <ShieldCheck className="h-3.5 w-3.5" />
                 Paid Orders Only
               </span>
@@ -131,10 +126,10 @@ export function SalesDashboard({
                   key={tab.id}
                   type="button"
                   onClick={() => void loadSales(tab.id)}
-                  className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-medium transition ${
+                  className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                     period === tab.id
-                      ? "bg-zinc-900 text-white"
-                      : "text-zinc-600 hover:text-zinc-900"
+                      ? "bg-[#2F5D46] text-[#F6F5F1]"
+                      : "text-[#5F665E] hover:text-[#1C211E]"
                   }`}
                 >
                   {tab.label}
@@ -301,7 +296,7 @@ export function SalesDashboard({
                       <div className="flex h-32 w-full items-end">
                         <div
                           style={{ height: `${pct}%` }}
-                          className="w-full rounded-t-xl bg-gradient-to-t from-[#C2410C] to-[#FB923C] transition-all"
+                          className="w-full rounded-t-xl bg-gradient-to-t from-[#264B39] to-[#4D8A6B] transition-all"
                           title={`${point.dateKey}: ৳${point.total.toFixed(0)} (${point.count} bills)`}
                         />
                       </div>

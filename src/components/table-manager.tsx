@@ -2,30 +2,45 @@
 
 import {
   ArrowLeftRight,
+  Bath,
   BookmarkCheck,
   Check,
+  Columns2,
+  CreditCard,
   Crown,
   DoorOpen,
   Download,
   ExternalLink,
   Grid2X2,
+  Magnet,
   Map as MapIcon,
+  Minus,
   Move,
   Plus,
   Printer,
   QrCode,
   RefreshCw,
-  Store,
+  RotateCw,
+  Square,
   Trash2,
   Users,
   Utensils,
+  Wine,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { useEffect, useRef, useState } from "react";
+import {
+  DEFAULT_FLOOR_LAYOUT,
+  type FloorLandmark,
+  type FloorLayoutData,
+  type FloorPartition,
+  type FloorShape,
+  type LandmarkKind,
+  type PartitionKind,
+} from "@/lib/floor-layout";
 import type { AdminRestaurantInfo } from "./admin-dashboard";
-import { AdminNav } from "./admin-nav";
 
 export type TableDTO = {
   id: string;
@@ -105,18 +120,65 @@ function renderSeatDots(
   );
 }
 
+const FLOOR_SHAPES: Array<{ value: FloorShape; label: string }> = [
+  { value: "RECTANGLE", label: "Rectangle" },
+  { value: "L_SHAPE", label: "L-Shape Left" },
+  { value: "L_SHAPE_RIGHT", label: "L-Shape Right" },
+  { value: "U_SHAPE", label: "U-Shape Courtyard" },
+  { value: "OPEN_STUDIO", label: "Open Loft" },
+];
+
+const LANDMARK_META: Record<
+  LandmarkKind,
+  { defaultLabel: string; icon: typeof DoorOpen; badgeClass: string }
+> = {
+  ENTRANCE: {
+    defaultLabel: "Main Entrance",
+    icon: DoorOpen,
+    badgeClass: "border-[#2F5D46]/40 bg-[#E3EAE4] text-[#2F5D46]",
+  },
+  KITCHEN: {
+    defaultLabel: "Kitchen Pass",
+    icon: Utensils,
+    badgeClass: "border-amber-300 bg-amber-50 text-amber-800",
+  },
+  CASHIER: {
+    defaultLabel: "Cashier Counter",
+    icon: CreditCard,
+    badgeClass: "border-indigo-300 bg-indigo-50 text-indigo-800",
+  },
+  BAR: {
+    defaultLabel: "Bar / Drinks",
+    icon: Wine,
+    badgeClass: "border-rose-300 bg-rose-50 text-rose-800",
+  },
+  RESTROOM: {
+    defaultLabel: "Restroom",
+    icon: Bath,
+    badgeClass: "border-zinc-300 bg-zinc-100 text-zinc-700",
+  },
+};
+
 export function TableManager({
-  userName,
   restaurant,
   initialTables,
-  supportSession,
+  initialFloorLayout = DEFAULT_FLOOR_LAYOUT,
 }: {
   userName: string;
   restaurant: AdminRestaurantInfo;
   initialTables: TableDTO[];
+  initialFloorLayout?: FloorLayoutData;
   supportSession?: { impersonatorName: string };
 }) {
   const [tables, setTables] = useState<TableDTO[]>(initialTables);
+  const [floorLayout, setFloorLayout] =
+    useState<FloorLayoutData>(initialFloorLayout);
+  const [savingLayout, setSavingLayout] = useState(false);
+  const [selectedElement, setSelectedElement] = useState<
+    | { type: "LANDMARK"; id: string }
+    | { type: "PARTITION"; id: string }
+    | null
+  >(null);
   const [viewMode, setViewMode] = useState<"MAP" | "CARDS">("MAP");
   const [origin, setOrigin] = useState("");
   const [qrImages, setQrImages] = useState<Record<string, string>>({});
@@ -132,10 +194,266 @@ export function TableManager({
   );
   const [adding, setAdding] = useState(false);
 
-  // Drag & Drop Ref
+  // Drag & Drop Refs (Tables + Architectural Landmarks + Partitions)
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
+  const dragElementRef = useRef<{
+    type: "LANDMARK" | "PARTITION";
+    mode: "MOVE" | "RESIZE";
+    id: string;
+    startClientX: number;
+    startClientY: number;
+    origX: number;
+    origY: number;
+    origW: number;
+    origH: number;
+    moved: boolean;
+  } | null>(null);
+  const [draggingElementId, setDraggingElementId] = useState<string | null>(
+    null,
+  );
+
+  function snapCoord(value: number): number {
+    return floorLayout.snapToGrid ? Math.round(value / 2) * 2 : Math.round(value * 10) / 10;
+  }
+
+  async function persistFloorLayout(
+    nextLayout: FloorLayoutData,
+    notice = "Saved floor layout",
+  ) {
+    setFloorLayout(nextLayout);
+    setSavingLayout(true);
+    try {
+      const res = await fetch("/api/admin/floor-layout", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(nextLayout),
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        setError(data.error || "Could not save floor layout.");
+        return;
+      }
+      showSavedNotice(notice);
+    } catch {
+      setError("Network error while saving floor layout.");
+    } finally {
+      setSavingLayout(false);
+    }
+  }
+
+  function addLandmark(kind: LandmarkKind) {
+    const meta = LANDMARK_META[kind];
+    const id = `lm-${kind.toLowerCase()}-${Date.now().toString(36)}`;
+    const nextLandmark: FloorLandmark = {
+      id,
+      kind,
+      label: meta.defaultLabel,
+      x: 50,
+      y: 22,
+      rotation: 0,
+    };
+    const next: FloorLayoutData = {
+      ...floorLayout,
+      landmarks: [...floorLayout.landmarks, nextLandmark],
+    };
+    setSelectedElement({ type: "LANDMARK", id });
+    void persistFloorLayout(next, `Added ${meta.defaultLabel}`);
+  }
+
+  function addPartition(kind: PartitionKind) {
+    const id = `pt-${kind.toLowerCase()}-${Date.now().toString(36)}`;
+    const nextPartition: FloorPartition =
+      kind === "ROOM_ZONE"
+        ? {
+            id,
+            kind,
+            label: "VIP / Private Room",
+            x: 10,
+            y: 18,
+            width: 32,
+            height: 34,
+            rotation: 0,
+          }
+        : {
+            id,
+            kind,
+            label: kind === "GLASS" ? "Glass Divider" : "Partition Wall",
+            x: 34,
+            y: 44,
+            width: 26,
+            height: 2.5,
+            rotation: 0,
+          };
+    const next: FloorLayoutData = {
+      ...floorLayout,
+      partitions: [...floorLayout.partitions, nextPartition],
+    };
+    setSelectedElement({ type: "PARTITION", id });
+    void persistFloorLayout(next, `Added ${nextPartition.label}`);
+  }
+
+  function rotateSelectedElement() {
+    if (!selectedElement) return;
+    if (selectedElement.type === "LANDMARK") {
+      const next: FloorLayoutData = {
+        ...floorLayout,
+        landmarks: floorLayout.landmarks.map((lm) =>
+          lm.id === selectedElement.id
+            ? { ...lm, rotation: (lm.rotation + 90) % 360 }
+            : lm,
+        ),
+      };
+      void persistFloorLayout(next, "Rotated fixture");
+      return;
+    }
+    const next: FloorLayoutData = {
+      ...floorLayout,
+      partitions: floorLayout.partitions.map((pt) => {
+        if (pt.id !== selectedElement.id) return pt;
+        // Swap width & height proportionally so horizontal walls flip vertical cleanly
+        const nextW = Math.max(2, Math.min(90, Math.round(pt.height * 1.6)));
+        const nextH = Math.max(2, Math.min(85, Math.round(pt.width * 0.6)));
+        return {
+          ...pt,
+          width: pt.kind === "ROOM_ZONE" ? pt.height : nextW,
+          height: pt.kind === "ROOM_ZONE" ? pt.width : nextH,
+        };
+      }),
+    };
+    void persistFloorLayout(next, "Rotated partition");
+  }
+
+  function deleteSelectedElement() {
+    if (!selectedElement) return;
+    if (selectedElement.type === "LANDMARK") {
+      const next: FloorLayoutData = {
+        ...floorLayout,
+        landmarks: floorLayout.landmarks.filter(
+          (lm) => lm.id !== selectedElement.id,
+        ),
+      };
+      setSelectedElement(null);
+      void persistFloorLayout(next, "Removed fixture");
+      return;
+    }
+    const next: FloorLayoutData = {
+      ...floorLayout,
+      partitions: floorLayout.partitions.filter(
+        (pt) => pt.id !== selectedElement.id,
+      ),
+    };
+    setSelectedElement(null);
+    void persistFloorLayout(next, "Removed partition");
+  }
+
+  function handleElementPointerDown(
+    e: React.PointerEvent<HTMLDivElement>,
+    type: "LANDMARK" | "PARTITION",
+    id: string,
+    mode: "MOVE" | "RESIZE" = "MOVE",
+  ) {
+    if (e.button !== 0) return;
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setSelectedElement({ type, id });
+    if (type === "LANDMARK") {
+      const lm = floorLayout.landmarks.find((item) => item.id === id);
+      if (!lm) return;
+      dragElementRef.current = {
+        type,
+        mode,
+        id,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        origX: lm.x,
+        origY: lm.y,
+        origW: 0,
+        origH: 0,
+        moved: false,
+      };
+    } else {
+      const pt = floorLayout.partitions.find((item) => item.id === id);
+      if (!pt) return;
+      dragElementRef.current = {
+        type,
+        mode,
+        id,
+        startClientX: e.clientX,
+        startClientY: e.clientY,
+        origX: pt.x,
+        origY: pt.y,
+        origW: pt.width,
+        origH: pt.height,
+        moved: false,
+      };
+    }
+    setDraggingElementId(id);
+  }
+
+  function handleElementPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const drag = dragElementRef.current;
+    const canvas = canvasRef.current;
+    if (!drag || !canvas) return;
+    e.stopPropagation();
+
+    const dx = e.clientX - drag.startClientX;
+    const dy = e.clientY - drag.startClientY;
+    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+    drag.moved = true;
+
+    const rect = canvas.getBoundingClientRect();
+    const deltaX = (dx / rect.width) * 100;
+    const deltaY = (dy / rect.height) * 100;
+
+    if (drag.type === "LANDMARK") {
+      const x = Math.max(4, Math.min(96, snapCoord(drag.origX + deltaX)));
+      const y = Math.max(5, Math.min(95, snapCoord(drag.origY + deltaY)));
+      setFloorLayout((prev) => ({
+        ...prev,
+        landmarks: prev.landmarks.map((lm) =>
+          lm.id === drag.id ? { ...lm, x, y } : lm,
+        ),
+      }));
+      return;
+    }
+
+    if (drag.mode === "RESIZE") {
+      const width = Math.max(2, Math.min(94 - drag.origX, snapCoord(drag.origW + deltaX)));
+      const height = Math.max(2, Math.min(94 - drag.origY, snapCoord(drag.origH + deltaY)));
+      setFloorLayout((prev) => ({
+        ...prev,
+        partitions: prev.partitions.map((pt) =>
+          pt.id === drag.id ? { ...pt, width, height } : pt,
+        ),
+      }));
+    } else {
+      const x = Math.max(1, Math.min(98 - drag.origW, snapCoord(drag.origX + deltaX)));
+      const y = Math.max(1, Math.min(98 - drag.origH, snapCoord(drag.origY + deltaY)));
+      setFloorLayout((prev) => ({
+        ...prev,
+        partitions: prev.partitions.map((pt) =>
+          pt.id === drag.id ? { ...pt, x, y } : pt,
+        ),
+      }));
+    }
+  }
+
+  async function handleElementPointerUp(e: React.PointerEvent<HTMLDivElement>) {
+    const drag = dragElementRef.current;
+    if (!drag) return;
+    e.stopPropagation();
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    dragElementRef.current = null;
+    setDraggingElementId(null);
+
+    if (drag.moved) {
+      await persistFloorLayout(floorLayout, "Saved floor layout");
+    }
+  }
 
   // Selected Table Modal State
   const [selectedTableId, setSelectedTableId] = useState<string | null>(null);
@@ -411,37 +729,38 @@ export function TableManager({
   }
 
   return (
-    <div className="min-h-screen bg-transparent">
-      <AdminNav
-        restaurantName={restaurant.name}
-        restaurantSlug={restaurant.slug}
-        accentColor={restaurant.accentColor}
-        logoUrl={restaurant.logoUrl}
-        subscriptionStatus={restaurant.subscriptionStatus}
-        userName={userName}
-        supportSession={supportSession}
-      />
-
-      <main className="mx-auto max-w-7xl space-y-5 px-6 py-7">
+    <div
+      className="min-h-screen bg-transparent"
+      style={
+        {
+          "--restaurant-accent": restaurant.accentColor,
+          "--accent-primary": restaurant.accentColor,
+        } as React.CSSProperties
+      }
+    >
+      <main className="mx-auto max-w-7xl space-y-5 px-6 py-7 pb-24 md:pb-10 md:pl-28">
+        {saveNotice && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="pointer-events-none fixed bottom-20 right-6 z-50 inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50/95 px-3.5 py-1.5 text-xs font-semibold text-emerald-800 shadow-lg backdrop-blur-sm animate-modal-pop md:bottom-6 print:hidden"
+          >
+            <Check className="h-3.5 w-3.5 shrink-0" />
+            {saveNotice}
+          </div>
+        )}
         {/* Top Action Bar */}
         <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="font-display text-3xl font-normal tracking-[-0.02em] text-zinc-900">
+            <h2 className="font-display text-3xl font-semibold tracking-[-0.025em] text-[#1C211E]">
               Restaurant 2D Floor Map &amp; QR Codes
             </h2>
-            <span className="rounded-full border border-zinc-200 bg-white px-3 py-1 text-xs font-medium tabular-nums text-zinc-600">
+            <span className="rounded-full border border-[#E1DED4] bg-[#FBFAF7] px-3 py-1 text-xs font-medium tabular-nums text-[#5F665E]">
               {tables.length} / {restaurant.maxTables} tables
             </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            {saveNotice && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700 animate-modal-pop">
-                <Check className="h-3.5 w-3.5" />
-                {saveNotice}
-              </span>
-            )}
-
             <div className="inline-flex rounded-xl border border-zinc-200 bg-[#F4F1EC] p-1">
               <button
                 type="button"
@@ -563,6 +882,214 @@ export function TableManager({
 
         {viewMode === "MAP" && (
           <section className="space-y-3 print:hidden">
+            {/* Architectural Floor Studio Toolbar */}
+            <div className="surface-card flex flex-col gap-3 rounded-2xl p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-[#5F665E]">
+                    Floor Shape:
+                  </span>
+                  {FLOOR_SHAPES.map((shape) => {
+                    const active = floorLayout.floorShape === shape.value;
+                    return (
+                      <button
+                        key={shape.value}
+                        type="button"
+                        onClick={() =>
+                          void persistFloorLayout(
+                            { ...floorLayout, floorShape: shape.value },
+                            `Floor shape: ${shape.label}`,
+                          )
+                        }
+                        className={`cursor-pointer rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                          active
+                            ? "border-[#2F5D46] bg-[#E3EAE4] text-[#2F5D46]"
+                            : "border-[#E1DED4] bg-[#FBFAF7] text-[#5F665E] hover:text-[#1C211E]"
+                        }`}
+                      >
+                        {shape.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void persistFloorLayout(
+                        { ...floorLayout, snapToGrid: !floorLayout.snapToGrid },
+                        floorLayout.snapToGrid ? "Freehand snap off" : "Snap to grid on",
+                      )
+                    }
+                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                      floorLayout.snapToGrid
+                        ? "border-[#2F5D46] bg-[#E3EAE4] text-[#2F5D46]"
+                        : "border-[#E1DED4] bg-[#FBFAF7] text-[#5F665E]"
+                    }`}
+                  >
+                    <Magnet className="h-3.5 w-3.5" />
+                    Snap Grid
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedElement(null);
+                      void persistFloorLayout(
+                        DEFAULT_FLOOR_LAYOUT,
+                        "Reset floor layout to default",
+                      );
+                    }}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E1DED4] bg-[#FBFAF7] px-2.5 py-1 text-xs font-medium text-[#5F665E] transition hover:text-[#1C211E]"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    Reset
+                  </button>
+                  {savingLayout && (
+                    <span className="text-[11px] font-medium text-[#5F665E]">
+                      Saving...
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E1DED4] pt-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-[#5F665E]">
+                    Add Zone:
+                  </span>
+                  {(Object.keys(LANDMARK_META) as LandmarkKind[]).map((kind) => {
+                    const meta = LANDMARK_META[kind];
+                    const Icon = meta.icon;
+                    return (
+                      <button
+                        key={kind}
+                        type="button"
+                        onClick={() => addLandmark(kind)}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E1DED4] bg-[#FBFAF7] px-2.5 py-1 text-xs font-medium text-[#1C211E] transition hover:border-[#2F5D46]/50 hover:bg-[#E3EAE4]/60"
+                      >
+                        <Icon className="h-3.5 w-3.5 text-[#2F5D46]" />+{" "}
+                        {meta.defaultLabel.split(" ")[0]}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-[#5F665E]">
+                    Rooms &amp; Walls:
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => addPartition("WALL")}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E1DED4] bg-[#FBFAF7] px-2.5 py-1 text-xs font-medium text-[#1C211E] transition hover:border-[#2F5D46]/50 hover:bg-[#E3EAE4]/60"
+                  >
+                    <Minus className="h-3.5 w-3.5" />+ Wall
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => addPartition("GLASS")}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E1DED4] bg-[#FBFAF7] px-2.5 py-1 text-xs font-medium text-[#1C211E] transition hover:border-[#2F5D46]/50 hover:bg-[#E3EAE4]/60"
+                  >
+                    <Columns2 className="h-3.5 w-3.5 text-sky-600" />+ Glass
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => addPartition("ROOM_ZONE")}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E1DED4] bg-[#FBFAF7] px-2.5 py-1 text-xs font-medium text-[#1C211E] transition hover:border-[#2F5D46]/50 hover:bg-[#E3EAE4]/60"
+                  >
+                    <Square className="h-3.5 w-3.5 text-[#2F5D46]" />+ Room Zone
+                  </button>
+                </div>
+              </div>
+
+              {/* Selected Landmark / Partition Inspector */}
+              {selectedElement && (() => {
+                const selectedLandmark =
+                  selectedElement.type === "LANDMARK"
+                    ? floorLayout.landmarks.find((l) => l.id === selectedElement.id)
+                    : null;
+                const selectedPartition =
+                  selectedElement.type === "PARTITION"
+                    ? floorLayout.partitions.find((p) => p.id === selectedElement.id)
+                    : null;
+                const activeItem = selectedLandmark ?? selectedPartition;
+                if (!activeItem) return null;
+
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#2F5D46]/30 bg-[#E3EAE4]/45 px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-[#2F5D46]">
+                        Selected{" "}
+                        {selectedElement.type === "LANDMARK"
+                          ? "Fixture"
+                          : "Room / Wall"}
+                        :
+                      </span>
+                      <input
+                        type="text"
+                        value={activeItem.label}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setFloorLayout((prev) =>
+                            selectedElement.type === "LANDMARK"
+                              ? {
+                                  ...prev,
+                                  landmarks: prev.landmarks.map((lm) =>
+                                    lm.id === selectedElement.id
+                                      ? { ...lm, label: val }
+                                      : lm,
+                                  ),
+                                }
+                              : {
+                                  ...prev,
+                                  partitions: prev.partitions.map((pt) =>
+                                    pt.id === selectedElement.id
+                                      ? { ...pt, label: val }
+                                      : pt,
+                                  ),
+                                },
+                          );
+                        }}
+                        onBlur={() =>
+                          void persistFloorLayout(floorLayout, "Updated label")
+                        }
+                        placeholder="Label name..."
+                        className="rounded-lg border border-[#E1DED4] bg-[#FBFAF7] px-2.5 py-1 text-xs font-semibold text-[#1C211E] outline-none focus:border-[#2F5D46]"
+                      />
+                    </div>
+
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={rotateSelectedElement}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#E1DED4] bg-[#FBFAF7] px-2.5 py-1 text-xs font-medium text-[#1C211E] hover:bg-[#EDEBE4]"
+                      >
+                        <RotateCw className="h-3.5 w-3.5" />
+                        Rotate 90°
+                      </button>
+                      <button
+                        type="button"
+                        onClick={deleteSelectedElement}
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        Remove
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedElement(null)}
+                        aria-label="Close inspector"
+                        className="cursor-pointer rounded-lg p-1 text-[#5F665E] hover:bg-[#EDEBE4]"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-600">
               <div className="flex flex-wrap items-center gap-4">
                 <span className="inline-flex items-center gap-1.5">
@@ -584,32 +1111,161 @@ export function TableManager({
               </div>
               <span className="inline-flex items-center gap-1 text-zinc-500">
                 <Move className="h-3.5 w-3.5" />
-                Drag tables to arrange · Click to open QR &amp; edit
+                Drag tables, kitchen, entrance, cashier &amp; rooms · Resize room corners
               </span>
             </div>
 
             <div
               ref={canvasRef}
-              className="relative h-[540px] w-full overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-xs select-none"
+              onClick={() => setSelectedElement(null)}
+              className={`relative h-[580px] w-full overflow-hidden border-2 border-[#E1DED4] bg-white shadow-xs select-none transition-[border-radius] duration-300 ${
+                floorLayout.floorShape === "OPEN_STUDIO"
+                  ? "rounded-[48px]"
+                  : "rounded-2xl"
+              }`}
               style={{
                 backgroundImage:
                   "radial-gradient(#D4D4D8 1.25px, transparent 1.25px)",
                 backgroundSize: "20px 20px",
               }}
             >
-              {/* Architectural Edge Landmarks */}
-              <div className="pointer-events-none absolute left-5 top-3.5 inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1 text-xs font-semibold text-zinc-500 shadow-xs">
-                <DoorOpen className="h-3.5 w-3.5" />
-                Main Entrance
-              </div>
-              <div className="pointer-events-none absolute right-5 top-3.5 inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1 text-xs font-semibold text-zinc-500 shadow-xs">
-                <Store className="h-3.5 w-3.5" />
-                Cashier / Counter
-              </div>
-              <div className="pointer-events-none absolute bottom-3.5 left-1/2 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3.5 py-1 text-xs font-semibold text-zinc-500 shadow-xs">
-                <Utensils className="h-3.5 w-3.5" />
-                Kitchen Pass
-              </div>
+              {/* Architectural Floor Shape Cutouts / Voids */}
+              {floorLayout.floorShape === "L_SHAPE" && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-0 top-0 z-0 flex h-[42%] w-[40%] items-center justify-center rounded-bl-3xl border-b-2 border-l-2 border-dashed border-[#C7C2B5] bg-[#EDEBE4]/85"
+                >
+                  <span className="rounded-full bg-[#FBFAF7]/90 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#5F665E]">
+                    Outside / Cutout
+                  </span>
+                </div>
+              )}
+              {floorLayout.floorShape === "L_SHAPE_RIGHT" && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-0 top-0 z-0 flex h-[42%] w-[40%] items-center justify-center rounded-br-3xl border-b-2 border-r-2 border-dashed border-[#C7C2B5] bg-[#EDEBE4]/85"
+                >
+                  <span className="rounded-full bg-[#FBFAF7]/90 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#5F665E]">
+                    Outside / Cutout
+                  </span>
+                </div>
+              )}
+              {floorLayout.floorShape === "U_SHAPE" && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-[30%] top-0 z-0 flex h-[34%] w-[40%] items-center justify-center rounded-b-3xl border-x-2 border-b-2 border-dashed border-[#C7C2B5] bg-[#EDEBE4]/85"
+                >
+                  <span className="rounded-full bg-[#FBFAF7]/90 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-[#5F665E]">
+                    Courtyard / Void
+                  </span>
+                </div>
+              )}
+
+              {/* Draggable & Resizable Partitions / Room Zones */}
+              {floorLayout.partitions.map((part) => {
+                const isSelected =
+                  selectedElement?.type === "PARTITION" &&
+                  selectedElement.id === part.id;
+                const isDraggingPart = draggingElementId === part.id;
+
+                const partStyle =
+                  part.kind === "ROOM_ZONE"
+                    ? "border-2 border-dashed border-[#2F5D46]/45 bg-[#E3EAE4]/30 rounded-2xl z-[2]"
+                    : part.kind === "GLASS"
+                      ? "border-2 border-sky-400/80 bg-sky-100/50 backdrop-blur-[1px] rounded-full z-[6]"
+                      : "bg-[#2C332F] border border-[#1C211E] rounded-full shadow-xs z-[6]";
+
+                return (
+                  <div
+                    key={part.id}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedElement({ type: "PARTITION", id: part.id });
+                    }}
+                    onPointerDown={(e) =>
+                      handleElementPointerDown(e, "PARTITION", part.id, "MOVE")
+                    }
+                    onPointerMove={handleElementPointerMove}
+                    onPointerUp={handleElementPointerUp}
+                    style={{
+                      left: `${part.x}%`,
+                      top: `${part.y}%`,
+                      width: `${part.width}%`,
+                      height: `${part.height}%`,
+                    }}
+                    className={`absolute touch-none cursor-grab active:cursor-grabbing ${partStyle} ${
+                      isSelected
+                        ? "ring-2 ring-[#2F5D46] ring-offset-2"
+                        : ""
+                    } ${isDraggingPart ? "opacity-90" : ""}`}
+                  >
+                    {part.kind === "ROOM_ZONE" && part.label && (
+                      <span className="pointer-events-none absolute left-2.5 top-2 rounded-lg border border-[#E1DED4] bg-[#FBFAF7]/95 px-2 py-0.5 text-[11px] font-semibold text-[#2F5D46] shadow-2xs">
+                        {part.label}
+                      </span>
+                    )}
+                    {part.kind !== "ROOM_ZONE" && isSelected && part.label && (
+                      <span className="pointer-events-none absolute -top-6 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-md bg-[#1C211E] px-2 py-0.5 text-[10px] font-semibold text-[#F6F5F1]">
+                        {part.label}
+                      </span>
+                    )}
+
+                    {/* Bottom-Right Resize Handle */}
+                    <div
+                      onPointerDown={(e) =>
+                        handleElementPointerDown(
+                          e,
+                          "PARTITION",
+                          part.id,
+                          "RESIZE",
+                        )
+                      }
+                      onPointerMove={handleElementPointerMove}
+                      onPointerUp={handleElementPointerUp}
+                      title="Drag to resize"
+                      className={`absolute -bottom-1.5 -right-1.5 h-3.5 w-3.5 cursor-nwse-resize rounded-full border-2 border-white bg-[#2F5D46] shadow-sm transition-opacity ${
+                        isSelected ? "opacity-100" : "opacity-0 hover:opacity-100"
+                      }`}
+                    />
+                  </div>
+                );
+              })}
+
+              {/* Movable Architectural Landmarks (Entrance, Kitchen, Cashier, Bar, Restroom) */}
+              {floorLayout.landmarks.map((lm) => {
+                const meta = LANDMARK_META[lm.kind] ?? LANDMARK_META.ENTRANCE;
+                const Icon = meta.icon;
+                const isSelected =
+                  selectedElement?.type === "LANDMARK" &&
+                  selectedElement.id === lm.id;
+                const isDraggingLm = draggingElementId === lm.id;
+
+                return (
+                  <div
+                    key={lm.id}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedElement({ type: "LANDMARK", id: lm.id });
+                    }}
+                    onPointerDown={(e) =>
+                      handleElementPointerDown(e, "LANDMARK", lm.id, "MOVE")
+                    }
+                    onPointerMove={handleElementPointerMove}
+                    onPointerUp={handleElementPointerUp}
+                    style={{
+                      left: `${lm.x}%`,
+                      top: `${lm.y}%`,
+                      transform: `translate(-50%, -50%) rotate(${lm.rotation}deg)`,
+                    }}
+                    className={`absolute z-[15] inline-flex touch-none cursor-grab items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold shadow-sm active:cursor-grabbing ${meta.badgeClass} ${
+                      isSelected ? "ring-2 ring-[#2F5D46] ring-offset-2" : ""
+                    } ${isDraggingLm ? "z-30 scale-105 shadow-lg" : ""}`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    <span className="whitespace-nowrap">{lm.label}</span>
+                  </div>
+                );
+              })}
 
               {tables.length === 0 ? (
                 <div className="flex h-full flex-col items-center justify-center p-8 text-center">

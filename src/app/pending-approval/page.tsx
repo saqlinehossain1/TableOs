@@ -52,22 +52,22 @@ export default async function PendingApprovalPage() {
       </div>
 
       <span
-        className={`mt-4 inline-flex items-center rounded-full px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.03em] ${
+        className={`mt-4 inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] ${
           isRejected
             ? "bg-rose-50 text-rose-700"
-            : "bg-amber-50 text-amber-800"
+            : "bg-[#E3EAE4] text-[#2F5D46]"
         }`}
       >
         {isRejected ? "Application Declined" : "Pending Super Admin Review"}
       </span>
 
-      <h1 className="font-display mt-3 text-2xl font-bold tracking-[-0.02em] text-zinc-900">
+      <h1 className="font-display mt-3 text-2xl font-semibold tracking-[-0.02em] text-[#1C211E]">
         {isRejected
           ? "Application Not Approved"
           : "Awaiting Super Admin Approval"}
       </h1>
 
-      <p className="mx-auto mt-2.5 max-w-[46ch] text-sm leading-[1.6] text-zinc-600">
+      <p className="mx-auto mt-2.5 max-w-[46ch] text-sm leading-[1.6] text-[#5F665E]">
         {isRejected ? (
           <>
             Your application for <span className="font-semibold">{name}</span>{" "}

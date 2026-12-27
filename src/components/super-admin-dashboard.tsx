@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/magic-ui";
 import { LogoutButton } from "./logout-button";
 import { StatusBadge } from "./status-badge";
+import { ThemeToggle } from "./theme-toggle";
 
 export type SuperAdminRestaurantRow = {
   id: string;
@@ -178,40 +179,36 @@ export function SuperAdminDashboard({
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-[#FAF8F5]">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[640px] -translate-x-1/2 rounded-full bg-gradient-to-r from-[#EA580C]/10 via-amber-300/12 to-emerald-400/10 blur-3xl"
-      />
-
-      <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/85 backdrop-blur-md">
+    <div className="relative min-h-screen overflow-hidden bg-transparent">
+      <header className="sticky top-0 z-30 border-b border-[#E1DED4] bg-[#F6F5F1]/90 backdrop-blur-sm">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
-            <div className="btn-tactile-dark flex h-10 w-10 items-center justify-center rounded-xl">
+            <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#2F5D46] text-[#F6F5F1] shadow-[0_1px_2px_#1c211e0a]">
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h1 className="font-display text-lg font-bold tracking-[-0.02em] text-zinc-900">
+                <h1 className="font-display text-xl font-semibold tracking-[-0.02em] text-[#1C211E]">
                   TableOS Super Admin
                 </h1>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-0.5 font-mono text-[11px] font-medium tracking-[0.03em] text-emerald-700">
-                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 animate-pulse" />
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E3EAE4] px-2.5 py-0.5 text-[11px] font-semibold text-[#2F5D46]">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#2F5D46]" />
                   Platform Live
                 </span>
               </div>
-              <p className="text-xs text-zinc-500">
+              <p className="text-xs text-[#5F665E]">
                 Executive Console · Signed in as{" "}
-                <span className="font-semibold text-zinc-800">{adminName}</span>
+                <span className="font-semibold text-[#1C211E]">{adminName}</span>
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-3">
+            <ThemeToggle />
             <button
               type="button"
               onClick={copySignupLink}
-              className="btn-tactile-outline inline-flex cursor-pointer items-center gap-2 rounded-xl border-orange-200 bg-[#FFF7ED] px-3.5 py-2 text-xs font-semibold text-[#C2410C] hover:bg-orange-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C]"
+              className="btn-lift inline-flex cursor-pointer items-center gap-2 rounded-[10px] border border-[#2F5D46]/25 bg-[#E3EAE4] px-3.5 py-2 text-xs font-semibold text-[#2F5D46] hover:bg-[#2F5D46] hover:text-[#F6F5F1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D46]"
             >
               {copiedLink ? (
                 <>
