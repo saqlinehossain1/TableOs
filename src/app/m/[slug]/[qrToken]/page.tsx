@@ -1,12 +1,12 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import { XCircle } from "lucide-react";
-import type { Metadata } from "next";
+import { and, asc, desc, eq, getTableColumns, inArray } from "drizzle-orm";
+import type { Metadata, Viewport } from "next";
 import {
   CustomerMenu,
   type GuestCategory,
   type GuestMenuItem,
   type GuestOrder,
 } from "@/components/customer-menu";
+import { PlainPage } from "@/components/plain-page";
 import { getDb } from "@/db";
 import {
   menuCategories,
@@ -23,16 +23,23 @@ import {
   calculateSessionBill,
   resolveGuestWifi,
 } from "@/lib/guest-experience";
+import { menuPhotoUrl } from "@/lib/photos";
 import { resolveOrCreateTableSession } from "@/lib/table-session";
+import { hasNul } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
+// Lets the bottom bar reach the edge and pad itself past the home indicator.
+export const viewport: Viewport = { viewportFit: "cover" };
+
+/** The guest has not picked a language yet, so both are shown. */
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ slug: string; qrToken: string }>;
 }): Promise<Metadata> {
   const { slug, qrToken } = await params;
+  if (hasNul(slug, qrToken)) return { title: "Table Menu" };
   const db = getDb();
   const [match] = await db
     .select({
@@ -62,43 +69,38 @@ export async function generateMetadata({
 
 export default async function CustomerQrMenuPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ slug: string; qrToken: string }>;
+  searchParams: Promise<{ visit?: string | string[] }>;
 }) {
   const { slug, qrToken } = await params;
-  const resolved = await resolveOrCreateTableSession(slug, qrToken);
+  const { visit } = await searchParams;
+  const resolved = await resolveOrCreateTableSession(
+    slug,
+    qrToken,
+    typeof visit === "string" ? visit : undefined,
+  );
 
   if (resolved.status === "RESTAURANT_UNAVAILABLE") {
     return (
-      <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5 py-10 text-center">
-        <div className="rounded-2xl border border-zinc-200 bg-white p-8 shadow-xs">
-          <XCircle className="mx-auto h-10 w-10 text-rose-500" />
-          <h1 className="mt-4 text-lg font-bold text-zinc-900">
-            Menu Currently Unavailable
-          </h1>
-          <p className="mt-2 text-sm text-zinc-600">
-            This restaurant menu is inactive or unavailable right now. Please ask
-            your server for assistance.
-          </p>
-        </div>
-      </main>
+      <PlainPage
+        title="This menu is not open right now"
+        text="Ask a waiter for help with your order."
+        titleBn="মেনুটি এখন বন্ধ আছে"
+        textBn="অর্ডারের জন্য ওয়েটারের সাহায্য নিন।"
+      />
     );
   }
 
   if (resolved.status === "INVALID_QR") {
     return (
-      <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-5 py-10 text-center">
-        <div className="rounded-2xl border border-zinc-200 bg-white p-8 shadow-xs">
-          <XCircle className="mx-auto h-10 w-10 text-amber-500" />
-          <h1 className="mt-4 text-lg font-bold text-zinc-900">
-            Invalid or Expired Table QR
-          </h1>
-          <p className="mt-2 text-sm text-zinc-600">
-            This QR code is no longer active. Please scan the updated code on
-            your table or call a waiter.
-          </p>
-        </div>
-      </main>
+      <PlainPage
+        title="This QR code no longer works"
+        text="Scan the code that is on your table now, or ask a waiter."
+        titleBn="এই QR কোডটি আর কাজ করে না"
+        textBn="টেবিলে এখন যে কোডটি আছে সেটা স্ক্যান করুন, অথবা ওয়েটারকে বলুন।"
+      />
     );
   }
 
@@ -118,7 +120,7 @@ export default async function CustomerQrMenuPage({
         )
         .orderBy(asc(menuCategories.sortOrder), asc(menuCategories.createdAt)),
       db
-        .select()
+        .select({ ...getTableColumns(menuItems), imageUrl: menuPhotoUrl })
         .from(menuItems)
         .where(eq(menuItems.restaurantId, restaurant.id))
         .orderBy(asc(menuItems.sortOrder), asc(menuItems.createdAt)),
@@ -231,7 +233,7 @@ export default async function CustomerQrMenuPage({
 
   const initialBill = calculateSessionBill(sessionOrders, sessionPayments);
   const initialWifi = resolveGuestWifi(
-    session.status,
+    session,
     restaurant.wifiSsid,
     restaurant.wifiPasswordEnc,
   );

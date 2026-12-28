@@ -52,6 +52,12 @@ describe("Step 6 bill split and paid-only sales analytics", () => {
     expect(monthBounds.start?.toISOString()).toBe("2026-11-01T00:00:00.000Z");
     expect(monthBounds.end?.toISOString()).toBe("2026-12-01T00:00:00.000Z");
 
+    // The database has no such dates, so today and this month are shown.
+    const today = new Date().toISOString();
+    expect(resolvePeriodBounds("month", "9999-99").normalizedFilter).toBe(today.slice(0, 7));
+    expect(resolvePeriodBounds("month", "2026-13").normalizedFilter).toBe(today.slice(0, 7));
+    expect(resolvePeriodBounds("day", "9999-12-31").normalizedFilter).toBe(today.slice(0, 10));
+
     const allBounds = resolvePeriodBounds("all");
     expect(allBounds.start).toBeNull();
     expect(allBounds.end).toBeNull();

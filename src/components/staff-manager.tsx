@@ -1,456 +1,402 @@
 "use client";
 
-import { Eye, EyeOff, Pencil, Plus, Search, Users } from "lucide-react";
-import { useMemo, useState } from "react";
-import type { AdminRestaurantInfo, StaffItem } from "@/components/admin-dashboard";
-import { BlurFade } from "@/components/motion-primitives";
+import { Eye, EyeOff, Plus, Smartphone, Tablet } from "lucide-react";
+import { useState } from "react";
+import type { StaffItem } from "@/components/admin-dashboard";
+import { useAdmin } from "@/components/admin-shell";
+import { StaffDeviceSheet } from "@/components/staff-device-sheet";
+import {
+  Field,
+  FormSheet,
+  PageTitle,
+  useSend,
+} from "@/components/ui/admin-parts";
+import { Choices, Notice } from "@/components/ui/app-kit";
+import { BusyButton } from "@/components/ui/staff-parts";
+import { mayManagePerson } from "@/lib/owner-only";
+import type { StaffDeviceItem } from "@/lib/staff-device";
+import { cn } from "@/lib/utils";
 
-type RoleFilter = "ALL" | "WAITER" | "KITCHEN" | "MANAGER" | "OWNER";
-type StatusFilter = "ALL" | "ACTIVE" | "DISABLED";
+const JOBS = ["WAITER", "KITCHEN", "MANAGER"] as const;
+type Job = (typeof JOBS)[number];
+type Filter = "ALL" | Job;
 
-function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-}
-
-function getAvatarTone(role: StaffItem["role"]): string {
-  if (role === "MANAGER" || role === "OWNER") {
-    return "bg-[#E3EAE4] text-[#2F5D46]";
-  }
-  if (role === "KITCHEN") {
-    return "bg-amber-100 text-amber-800";
-  }
-  return "bg-indigo-50 text-indigo-700";
-}
+const digits = (value: string) => value.replace(/\D/g, "").slice(0, 4);
 
 export function StaffManager({
-  restaurant,
   initialStaff,
+  initialDevices,
 }: {
-  userName: string;
-  restaurant: AdminRestaurantInfo;
   initialStaff: StaffItem[];
-  supportSession?: { impersonatorName: string };
+  initialDevices: StaffDeviceItem[];
 }) {
-  const [staff, setStaff] = useState<StaffItem[]>(initialStaff);
-  const [staffName, setStaffName] = useState("");
-  const [staffRole, setStaffRole] = useState<"WAITER" | "KITCHEN" | "MANAGER">(
-    "WAITER",
+  const { t, common, say, myRole } = useAdmin();
+  const words = t.staff;
+  const [staff, setStaff] = useState(initialStaff);
+  const [devices, setDevices] = useState(initialDevices);
+  const [linking, setLinking] = useState<"shared" | string | null>(null);
+  const [open, setOpen] = useState<"new" | string | null>(null);
+  const [shownPins, setShownPins] = useState<string[]>([]);
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState<Filter>("ALL");
+
+  const query = search.trim().toLowerCase();
+  const shown = staff
+    .filter(
+      (person) =>
+        (filter === "ALL" || person.role === filter) &&
+        person.name.toLowerCase().includes(query),
+    )
+    .sort(
+      (a, b) =>
+        Number(b.role === "OWNER") - Number(a.role === "OWNER") ||
+        Number(b.isActive) - Number(a.isActive),
+    );
+  const linkingPerson = staff.find((person) => person.id === linking);
+  const phonesOf = (id: string | null) =>
+    devices.filter((device) => device.staffId === id).length;
+  const editing = staff.find((person) => person.id === open);
+  const replace = (next: StaffItem) =>
+    setStaff((all) => all.map((person) => (person.id === next.id ? next : person)));
+
+  return (
+    <>
+      <PageTitle
+        title={t.nav.staff}
+        note={words.active(staff.filter((person) => person.isActive).length)}
+      >
+        <button
+          type="button"
+          onClick={() => setOpen("new")}
+          className="ui-button is-primary"
+        >
+          <Plus aria-hidden className="h-5 w-5" />
+          {words.add}
+        </button>
+      </PageTitle>
+
+      <Notice className="mt-5">
+        <p>{words.howTo}</p>
+      </Notice>
+
+      {staff.length > 8 && (
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <input
+            type="search"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            aria-label={words.search}
+            placeholder={words.search}
+            className="ui-input max-w-md"
+          />
+          <Choices
+            label={words.job}
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { id: "ALL", label: t.all },
+              ...JOBS.map((id) => ({ id, label: common.roles[id] })),
+            ]}
+          />
+        </div>
+      )}
+
+      {shown.length === 0 ? (
+        <p className="mt-6">{t.noMatch}</p>
+      ) : (
+        <ul className="mt-5 overflow-hidden rounded-[14px] border border-(--border-subtle) bg-(--surface)">
+          {shown.map((person) => {
+            const mine = mayManagePerson(myRole, person.role);
+            const visible = shownPins.includes(person.id);
+            return (
+              <li
+                key={person.id}
+                className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-(--border-subtle) p-4 leading-snug first:border-0"
+              >
+                <div className="min-w-0 flex-[1_1_10rem]">
+                  <p className={cn(!person.isActive && "text-(--text-muted)")}>
+                    {person.name}
+                  </p>
+                  <p className="type-small text-(--text-muted)">
+                    {common.roles[person.role]}
+                    {!person.isActive && (
+                      <span className="font-semibold text-(--danger-text)">
+                        , {words.access}
+                      </span>
+                    )}
+                    {person.isActive && person.role !== "OWNER" && (
+                      <span
+                        className={cn(!phonesOf(person.id) && "text-(--warn-text)")}
+                      >
+                        , {words.device.count(phonesOf(person.id))}
+                      </span>
+                    )}
+                  </p>
+                </div>
+                {person.role === "OWNER" ? (
+                  <p className="type-small text-(--text-muted)">{words.ownerNote}</p>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {!mine ? (
+                      <span className="type-small text-(--text-muted)">
+                        {words.managerNote}
+                      </span>
+                    ) : person.pin ? (
+                      <>
+                        <span className="text-(--text-muted)">
+                          {words.pin}{" "}
+                          <span className="inline-block w-12 text-center text-(--text-primary) tabular-nums">
+                            {visible ? person.pin : "••••"}
+                          </span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setShownPins((ids) =>
+                              visible
+                                ? ids.filter((id) => id !== person.id)
+                                : [...ids, person.id],
+                            )
+                          }
+                          aria-label={
+                            visible ? words.hidePin(person.name) : words.showPin(person.name)
+                          }
+                          className="ui-button is-icon"
+                        >
+                          {visible ? (
+                            <EyeOff aria-hidden className="h-5 w-5" />
+                          ) : (
+                            <Eye aria-hidden className="h-5 w-5" />
+                          )}
+                        </button>
+                      </>
+                    ) : (
+                      <span className="text-(--warn-text)">{words.noPin}</span>
+                    )}
+                    {person.isActive && (
+                      <button
+                        type="button"
+                        onClick={() => setLinking(person.id)}
+                        className="ui-button"
+                      >
+                        <Smartphone aria-hidden className="h-5 w-5" />
+                        {words.device.phone}
+                        <span className="sr-only">, {person.name}</span>
+                      </button>
+                    )}
+                    {mine && (
+                      <button
+                        type="button"
+                        onClick={() => setOpen(person.id)}
+                        className="ui-button"
+                      >
+                        {t.edit}
+                        <span className="sr-only">, {person.name}</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 rounded-[14px] border border-(--border-subtle) bg-(--surface) p-4">
+        <div className="min-w-0 flex-[1_1_14rem]">
+          <h2 className="font-semibold leading-snug">{words.device.sharedTitle}</h2>
+          <p className="type-small text-(--text-muted)">
+            {words.device.sharedNote(phonesOf(null))}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setLinking("shared")}
+          className="ui-button"
+        >
+          <Tablet aria-hidden className="h-5 w-5" />
+          {words.device.tablets}
+        </button>
+      </div>
+
+      {open === "new" && (
+        <NewPersonSheet
+          onClose={() => setOpen(null)}
+          onAdded={(person) => {
+            setStaff((all) => [person, ...all]);
+            setOpen(null);
+            // Without a linked phone the PIN is no use yet.
+            setLinking(person.id);
+            say(words.added(person.name));
+          }}
+        />
+      )}
+      {(linking === "shared" || linkingPerson) && (
+        <StaffDeviceSheet
+          key={linking}
+          person={linkingPerson ?? null}
+          devices={devices}
+          onDevices={setDevices}
+          onClose={() => setLinking(null)}
+        />
+      )}
+      {editing && (
+        <PersonSheet
+          person={editing}
+          onClose={() => setOpen(null)}
+          onSaved={(person, text) => {
+            replace(person);
+            setOpen(null);
+            say(text);
+          }}
+        />
+      )}
+    </>
   );
-  const [staffPin, setStaffPin] = useState("");
-  const [staffError, setStaffError] = useState<string | null>(null);
-  const [addingStaff, setAddingStaff] = useState(false);
+}
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [roleFilter, setRoleFilter] = useState<RoleFilter>("ALL");
-  const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
-  const [revealedPinIds, setRevealedPinIds] = useState<Record<string, boolean>>(
-    {},
+function PinField({ value, onChange }: { value: string; onChange: (pin: string) => void }) {
+  const words = useAdmin().t.staff;
+  return (
+    <Field label={words.newPin} hint={words.pinHint}>
+      <input
+        required
+        inputMode="numeric"
+        autoComplete="off"
+        pattern="\d{4}"
+        value={value}
+        onChange={(event) => onChange(digits(event.target.value))}
+        className="ui-input max-w-40 tabular-nums"
+      />
+    </Field>
   );
-  const [editingPinId, setEditingPinId] = useState<string | null>(null);
-  const [editingPinValue, setEditingPinValue] = useState("");
-  const [updatingPin, setUpdatingPin] = useState(false);
+}
 
-  const filteredStaff = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
-    return staff.filter((member) => {
-      if (roleFilter !== "ALL" && member.role !== roleFilter) return false;
-      if (statusFilter === "ACTIVE" && !member.isActive) return false;
-      if (statusFilter === "DISABLED" && member.isActive) return false;
-      if (query && !member.name.toLowerCase().includes(query)) return false;
-      return true;
-    });
-  }, [staff, searchQuery, roleFilter, statusFilter]);
+function NewPersonSheet({
+  onClose,
+  onAdded,
+}: {
+  onClose: () => void;
+  onAdded: (person: StaffItem) => void;
+}) {
+  const { t, common, myRole } = useAdmin();
+  const words = t.staff;
+  const send = useSend();
+  const [name, setName] = useState("");
+  const [role, setRole] = useState<Job>("WAITER");
+  const [pin, setPin] = useState("");
 
-  function toggleRevealPin(id: string) {
-    setRevealedPinIds((prev) => ({ ...prev, [id]: !prev[id] }));
-  }
+  return (
+    <FormSheet
+      title={words.newTitle}
+      submitLabel={words.add}
+      dirty={Boolean(name || pin)}
+      onClose={onClose}
+      onSubmit={async () => {
+        const result = await send<{ staff: StaffItem }>(
+          "POST",
+          "/api/admin/staff",
+          { name: name.trim(), role, pin },
+          { 409: words.pinTaken },
+        );
+        if (!result.data) return result.error;
+        onAdded(result.data.staff);
+        return null;
+      }}
+    >
+      <Field label={words.name}>
+        <input
+          required
+          minLength={2}
+          maxLength={60}
+          autoComplete="off"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          placeholder={words.nameHint}
+          className="ui-input"
+        />
+      </Field>
+      <div>
+        <Choices
+          showLabel
+          label={words.job}
+          value={role}
+          onChange={setRole}
+          options={JOBS.filter((id) => mayManagePerson(myRole, id)).map((id) => ({
+            id,
+            label: common.roles[id],
+          }))}
+        />
+        <p className="type-small mt-1 text-(--text-muted)">{words.jobHint[role]}</p>
+      </div>
+      <PinField value={pin} onChange={setPin} />
+    </FormSheet>
+  );
+}
 
-  async function handleAddStaff(e: React.FormEvent) {
-    e.preventDefault();
-    setStaffError(null);
-    setAddingStaff(true);
+function PersonSheet({
+  person,
+  onClose,
+  onSaved,
+}: {
+  person: StaffItem;
+  onClose: () => void;
+  onSaved: (person: StaffItem, text: string) => void;
+}) {
+  const { t } = useAdmin();
+  const words = t.staff;
+  const send = useSend();
+  const [pin, setPin] = useState(person.pin ?? "");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-    try {
-      const res = await fetch("/api/admin/staff", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: staffName,
-          role: staffRole,
-          pin: staffPin,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setStaffError(data.error || "Failed to add staff member.");
-        return;
-      }
-
-      setStaff((prev) => [data.staff, ...prev]);
-      setStaffName("");
-      setStaffPin("");
-    } catch {
-      setStaffError("Network error while adding staff member.");
-    } finally {
-      setAddingStaff(false);
-    }
-  }
-
-  async function handleSaveEditedPin(memberId: string) {
-    if (!/^\d{4}$/.test(editingPinValue)) {
-      setStaffError("PIN must be exactly 4 digits.");
-      return;
-    }
-    setStaffError(null);
-    setUpdatingPin(true);
-    try {
-      const res = await fetch(`/api/admin/staff/${memberId}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ pin: editingPinValue }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setStaffError(data.error || "Could not update PIN.");
-        return;
-      }
-      setStaff((prev) =>
-        prev.map((item) => (item.id === memberId ? data.staff : item)),
-      );
-      setRevealedPinIds((prev) => ({ ...prev, [memberId]: true }));
-      setEditingPinId(null);
-      setEditingPinValue("");
-    } finally {
-      setUpdatingPin(false);
-    }
-  }
-
-  async function toggleStaffActive(member: StaffItem) {
-    const res = await fetch(`/api/admin/staff/${member.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isActive: !member.isActive }),
-    });
-    if (res.ok) {
-      const data = await res.json();
-      setStaff((prev) =>
-        prev.map((item) => (item.id === member.id ? data.staff : item)),
-      );
-    }
+  async function patch(body: object, text: string): Promise<string | null> {
+    const result = await send<{ staff: StaffItem }>(
+      "PATCH",
+      `/api/admin/staff/${person.id}`,
+      body,
+      { 409: words.pinTaken },
+    );
+    if (!result.data) return result.error;
+    onSaved(result.data.staff, text);
+    return null;
   }
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-6 py-8 pb-24 md:pb-10 md:pl-28">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="font-display text-3xl font-semibold tracking-[-0.025em] text-[#1C211E]">
-              Staff &amp; 4-Digit PIN Access
-            </h2>
-            <p className="text-xs text-[#5F665E]">
-              Manage floor waiters, kitchen chefs, and shift managers via
-              /staff-login
-            </p>
-          </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E1DED4] bg-[#FBFAF7] px-3.5 py-1.5 text-xs font-semibold tabular-nums text-[#1C211E]">
-            <Users className="h-3.5 w-3.5 text-[#2F5D46]" />
-            {staff.filter((s) => s.isActive).length} Active · {staff.length}{" "}
-            Total
-          </span>
-        </div>
-
-        <BlurFade>
-          <section
-            aria-label="Staff and 4-digit PIN access"
-            className="surface-card flex flex-col gap-5 rounded-2xl p-6"
-          >
-            {/* Add Staff Form */}
-            <form
-              onSubmit={handleAddStaff}
-              className="grid grid-cols-1 items-end gap-3 rounded-xl border border-[#E1DED4] bg-[#F6F5F1] p-4 sm:grid-cols-12"
-            >
-              {staffError && (
-                <p className="text-xs font-semibold text-rose-600 sm:col-span-12">
-                  {staffError}
-                </p>
-              )}
-              <label className="flex flex-col gap-1 sm:col-span-4">
-                <span className="text-xs font-semibold text-[#5F665E]">
-                  Name
-                </span>
-                <input
-                  type="text"
-                  required
-                  value={staffName}
-                  onChange={(e) => setStaffName(e.target.value)}
-                  placeholder="e.g. Tariq Hasan"
-                  className="w-full rounded-xl border border-[#E1DED4] bg-[#FBFAF7] px-3 py-2 text-sm outline-none focus:border-[#2F5D46]"
-                />
-              </label>
-
-              <label className="flex flex-col gap-1 sm:col-span-3">
-                <span className="text-xs font-semibold text-[#5F665E]">
-                  Role
-                </span>
-                <select
-                  value={staffRole}
-                  onChange={(e) =>
-                    setStaffRole(
-                      e.target.value as "WAITER" | "KITCHEN" | "MANAGER",
-                    )
-                  }
-                  className="w-full rounded-xl border border-[#E1DED4] bg-[#FBFAF7] px-3 py-2 text-sm outline-none focus:border-[#2F5D46]"
-                >
-                  <option value="WAITER">Waiter</option>
-                  <option value="KITCHEN">Kitchen</option>
-                  <option value="MANAGER">Manager</option>
-                </select>
-              </label>
-
-              <label className="flex flex-col gap-1 sm:col-span-3">
-                <span className="text-xs font-semibold text-[#5F665E]">
-                  4-Digit PIN
-                </span>
-                <input
-                  type="text"
-                  required
-                  maxLength={4}
-                  pattern="\d{4}"
-                  inputMode="numeric"
-                  value={staffPin}
-                  onChange={(e) =>
-                    setStaffPin(e.target.value.replace(/\D/g, "").slice(0, 4))
-                  }
-                  placeholder="e.g. 4829"
-                  className="w-full rounded-xl border border-[#E1DED4] bg-[#FBFAF7] px-3 py-2 font-mono text-sm tabular-nums outline-none focus:border-[#2F5D46]"
-                />
-              </label>
-
-              <div className="sm:col-span-2">
-                <button
-                  type="submit"
-                  disabled={addingStaff}
-                  style={{ backgroundColor: restaurant.accentColor }}
-                  className="btn-lift inline-flex w-full cursor-pointer items-center justify-center gap-1 rounded-xl px-3 py-2 text-sm font-semibold text-[#F6F5F1] hover:brightness-95 disabled:opacity-50"
-                >
-                  <Plus className="h-4 w-4" />
-                  {addingStaff ? "..." : "Add"}
-                </button>
-              </div>
-            </form>
-
-            {/* Search & Filters */}
-            <div className="space-y-3">
-              <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
-                <div className="relative flex-1">
-                  <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#5F665E]" />
-                  <input
-                    type="search"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search staff by name..."
-                    className="w-full rounded-xl border border-[#E1DED4] bg-[#F6F5F1] py-2 pl-9 pr-3 text-sm outline-none focus:border-[#2F5D46]"
-                  />
-                </div>
-                <select
-                  aria-label="Filter by status"
-                  value={statusFilter}
-                  onChange={(e) =>
-                    setStatusFilter(e.target.value as StatusFilter)
-                  }
-                  className="rounded-xl border border-[#E1DED4] bg-[#FBFAF7] px-3 py-2 text-xs font-semibold text-[#1C211E] outline-none focus:border-[#2F5D46]"
-                >
-                  <option value="ALL">All Status</option>
-                  <option value="ACTIVE">Active Only</option>
-                  <option value="DISABLED">Disabled Only</option>
-                </select>
-              </div>
-
-              <div className="flex flex-wrap gap-1.5">
-                {(["ALL", "WAITER", "KITCHEN", "MANAGER", "OWNER"] as const).map(
-                  (role) => {
-                    const active = roleFilter === role;
-                    return (
-                      <button
-                        key={role}
-                        type="button"
-                        onClick={() => setRoleFilter(role)}
-                        style={
-                          active
-                            ? {
-                                backgroundColor: restaurant.accentColor,
-                                color: "#F6F5F1",
-                              }
-                            : undefined
-                        }
-                        className={`cursor-pointer rounded-full px-3 py-1 text-xs font-semibold transition ${
-                          active
-                            ? "shadow-xs"
-                            : "border border-[#E1DED4] bg-[#F6F5F1] text-[#5F665E] hover:text-[#1C211E]"
-                        }`}
-                      >
-                        {role === "ALL" ? "All" : role}
-                      </button>
-                    );
-                  },
-                )}
-              </div>
-            </div>
-
-            {/* Staff Rows */}
-            <div className="divide-y divide-[#E1DED4] overflow-hidden rounded-xl border border-[#E1DED4]">
-              {filteredStaff.length === 0 ? (
-                <p className="p-8 text-center text-xs text-[#5F665E]">
-                  No staff members match the selected filter.
-                </p>
-              ) : (
-                filteredStaff.map((member) => {
-                  const isRevealed = Boolean(revealedPinIds[member.id]);
-                  const isEditingPin = editingPinId === member.id;
-
-                  return (
-                    <div
-                      key={member.id}
-                      className={`flex flex-wrap items-center justify-between gap-3 p-3.5 ${
-                        member.isActive ? "bg-[#FBFAF7]" : "bg-[#EDEBE4]/70"
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div
-                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                            member.isActive
-                              ? getAvatarTone(member.role)
-                              : "bg-[#EDEBE4] text-[#5F665E]"
-                          }`}
-                        >
-                          {getInitials(member.name)}
-                        </div>
-                        <div>
-                          <p
-                            className={`text-sm font-semibold ${
-                              member.isActive
-                                ? "text-[#1C211E]"
-                                : "text-[#5F665E]"
-                            }`}
-                          >
-                            {member.name}
-                          </p>
-                          <p className="text-xs text-[#5F665E]">
-                            {member.role}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2.5">
-                        {member.role !== "OWNER" && (
-                          <>
-                            {isEditingPin ? (
-                              <div className="flex items-center gap-1.5">
-                                <input
-                                  type="text"
-                                  maxLength={4}
-                                  value={editingPinValue}
-                                  onChange={(e) =>
-                                    setEditingPinValue(
-                                      e.target.value
-                                        .replace(/\D/g, "")
-                                        .slice(0, 4),
-                                    )
-                                  }
-                                  placeholder="4 digits"
-                                  className="w-20 rounded-lg border border-[#E1DED4] bg-[#F6F5F1] px-2 py-1 text-center font-mono text-xs font-bold tracking-widest outline-none focus:border-[#2F5D46]"
-                                />
-                                <button
-                                  type="button"
-                                  disabled={updatingPin}
-                                  onClick={() => handleSaveEditedPin(member.id)}
-                                  style={{
-                                    backgroundColor: restaurant.accentColor,
-                                  }}
-                                  className="cursor-pointer rounded-lg px-2.5 py-1 text-xs font-semibold text-[#F6F5F1] hover:brightness-95 disabled:opacity-50"
-                                >
-                                  Save
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingPinId(null);
-                                    setEditingPinValue("");
-                                  }}
-                                  className="cursor-pointer rounded-lg border border-[#E1DED4] px-2 py-1 text-xs text-[#5F665E] hover:bg-[#EDEBE4]"
-                                >
-                                  Cancel
-                                </button>
-                              </div>
-                            ) : (
-                              <>
-                                <div className="flex items-center gap-1.5 rounded-xl border border-[#E1DED4] bg-[#F6F5F1] px-2.5 py-1">
-                                  <span className="font-mono text-xs font-semibold tabular-nums text-[#1C211E]">
-                                    {member.pin
-                                      ? isRevealed
-                                        ? member.pin
-                                        : "••••"
-                                      : "No PIN"}
-                                  </span>
-                                  {member.pin && (
-                                    <button
-                                      type="button"
-                                      onClick={() => toggleRevealPin(member.id)}
-                                      title={
-                                        isRevealed ? "Hide PIN" : "Show PIN"
-                                      }
-                                      aria-label={
-                                        isRevealed ? "Hide PIN" : "Show PIN"
-                                      }
-                                      className="cursor-pointer text-[#5F665E] hover:text-[#1C211E]"
-                                    >
-                                      {isRevealed ? (
-                                        <EyeOff className="h-3.5 w-3.5" />
-                                      ) : (
-                                        <Eye className="h-3.5 w-3.5" />
-                                      )}
-                                    </button>
-                                  )}
-                                </div>
-
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingPinId(member.id);
-                                    setEditingPinValue(member.pin || "");
-                                  }}
-                                  title="Edit PIN"
-                                  aria-label="Edit PIN"
-                                  className="cursor-pointer rounded-lg p-1.5 text-[#5F665E] hover:bg-[#EDEBE4] hover:text-[#1C211E]"
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </button>
-                              </>
-                            )}
-
-                            <button
-                              type="button"
-                              onClick={() => toggleStaffActive(member)}
-                              className={`cursor-pointer rounded-full px-2.5 py-1 text-xs font-semibold transition ${
-                                member.isActive
-                                  ? "bg-[#E3EAE4] text-[#2F5D46] hover:brightness-95"
-                                  : "bg-[#EDEBE4] text-[#5F665E]"
-                              }`}
-                            >
-                              {member.isActive ? "Active" : "Disabled"}
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </section>
-        </BlurFade>
-      </main>
+    <FormSheet
+      title={person.name}
+      submitLabel={t.save}
+      dirty={pin !== (person.pin ?? "")}
+      onClose={onClose}
+      onSubmit={() => patch({ pin }, words.pinSaved(person.name))}
+    >
+      <PinField value={pin} onChange={setPin} />
+      <div className="border-t border-(--border-subtle) pt-5">
+        {error && (
+          <Notice tone="danger" className="mb-3">
+            {error}
+          </Notice>
+        )}
+        <p>{person.isActive ? words.turnOffText : words.turnOnText}</p>
+        <BusyButton
+          busy={busy}
+          className="mt-3"
+          onClick={async () => {
+            setBusy(true);
+            setError(null);
+            const failed = await patch(
+              { isActive: !person.isActive },
+              person.isActive ? words.isOff(person.name) : words.isOn(person.name),
+            );
+            if (failed) {
+              setError(failed);
+              setBusy(false);
+            }
+          }}
+        >
+          {person.isActive ? words.turnOff : words.turnOn}
+        </BusyButton>
+      </div>
+    </FormSheet>
   );
 }

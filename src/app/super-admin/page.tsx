@@ -1,4 +1,4 @@
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, not, sql } from "drizzle-orm";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import {
@@ -15,20 +15,18 @@ import {
   payments,
   restaurants,
   staffMembers,
+  subscriptionPayments,
 } from "@/db/schema";
 import { getVerifiedSession } from "@/lib/auth";
+import { isDemo } from "@/lib/demo-restaurant";
+import { effectiveStatus, PLANS } from "@/lib/plans";
+import { toPlanPayment } from "@/lib/subscription";
 
 export const metadata: Metadata = {
   title: "Super Admin",
 };
 
 export const dynamic = "force-dynamic";
-
-const PLAN_MRR: Record<string, number> = {
-  TRIAL: 0,
-  BASIC: 1500,
-  PRO: 3500,
-};
 
 export default async function SuperAdminPage() {
   const session = await getVerifiedSession();
@@ -37,7 +35,7 @@ export default async function SuperAdminPage() {
   }
 
   const db = getDb();
-  const [rows, paidTotals, orderTotals, logRows] = await Promise.all([
+  const [rows, paidTotals, orderTotals, logRows, paymentRows] = await Promise.all([
     db
       .select({
         id: restaurants.id,
@@ -48,10 +46,12 @@ export default async function SuperAdminPage() {
         subscriptionPlan: restaurants.subscriptionPlan,
         subscriptionStatus: restaurants.subscriptionStatus,
         maxTables: restaurants.maxTables,
+        planEndsAt: restaurants.planEndsAt,
         createdAt: restaurants.createdAt,
         ownerName: accounts.fullName,
         ownerEmail: accounts.email,
         staffCount: sql<number>`count(${staffMembers.id})::int`,
+        isDemo: isDemo(restaurants.id),
       })
       .from(restaurants)
       .innerJoin(accounts, eq(restaurants.ownerAccountId, accounts.id))
@@ -63,12 +63,13 @@ export default async function SuperAdminPage() {
         totalPaidSales: sql<string>`coalesce(sum(${payments.amount}), 0)::text`,
       })
       .from(payments)
-      .where(eq(payments.status, "PAID")),
+      .where(and(eq(payments.status, "PAID"), not(isDemo(payments.restaurantId)))),
     db
       .select({
         totalOrdersCount: sql<number>`count(*)::int`,
       })
-      .from(orders),
+      .from(orders)
+      .where(not(isDemo(orders.restaurantId))),
     db
       .select({
         id: auditLogs.id,
@@ -83,16 +84,34 @@ export default async function SuperAdminPage() {
       .leftJoin(restaurants, eq(auditLogs.targetRestaurantId, restaurants.id))
       .orderBy(desc(auditLogs.createdAt))
       .limit(15),
+    db
+      .select({
+        payment: subscriptionPayments,
+        restaurantName: restaurants.name,
+      })
+      .from(subscriptionPayments)
+      .innerJoin(
+        restaurants,
+        eq(subscriptionPayments.restaurantId, restaurants.id),
+      )
+      .where(eq(subscriptionPayments.status, "PENDING"))
+      .orderBy(subscriptionPayments.createdAt),
   ]);
 
-  const serialized: SuperAdminRestaurantRow[] = rows.map((row) => ({
-    ...row,
-    createdAt: row.createdAt.toISOString(),
-  }));
+  const serialized: SuperAdminRestaurantRow[] = rows.map((row) => {
+    const subscriptionStatus = effectiveStatus(row);
+    return {
+      ...row,
+      subscriptionStatus,
+      planOver: subscriptionStatus !== row.subscriptionStatus,
+      planEndsAt: row.planEndsAt?.toISOString() ?? null,
+      createdAt: row.createdAt.toISOString(),
+    };
+  });
 
-  const estimatedMrr = rows
-    .filter((r) => r.subscriptionStatus === "ACTIVE")
-    .reduce((sum, r) => sum + (PLAN_MRR[r.subscriptionPlan] || 0), 0);
+  const estimatedMrr = serialized
+    .filter((r) => r.subscriptionStatus === "ACTIVE" && !r.isDemo)
+    .reduce((sum, r) => sum + PLANS[r.subscriptionPlan].price, 0);
 
   const platformMetrics: SuperAdminPlatformMetrics = {
     estimatedMrr,
@@ -111,10 +130,13 @@ export default async function SuperAdminPage() {
 
   return (
     <SuperAdminDashboard
-      adminName={session.account.fullName}
       initialRestaurants={serialized}
       platformMetrics={platformMetrics}
       auditLogs={serializedLogs}
+      payments={paymentRows.map(({ payment, restaurantName }) => ({
+        ...toPlanPayment(payment),
+        restaurantName,
+      }))}
     />
   );
 }

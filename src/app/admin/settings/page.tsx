@@ -9,7 +9,7 @@ import { getVerifiedSession, resolveRedirectPath } from "@/lib/auth";
 import { decryptText } from "@/lib/crypto";
 
 export const metadata: Metadata = {
-  title: "Restaurant Settings",
+  title: "Settings",
 };
 
 export const dynamic = "force-dynamic";
@@ -55,13 +55,7 @@ export default async function AdminSettingsPage() {
 
   return (
     <RestaurantSettings
-      userName={session.staff.name}
       initialRestaurant={restaurantInfo}
-      supportSession={
-        session.supportSession
-          ? { impersonatorName: session.supportSession.impersonatorName }
-          : undefined
-      }
     />
   );
 }

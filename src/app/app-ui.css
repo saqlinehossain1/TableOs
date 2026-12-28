@@ -1,0 +1,278 @@
+/*
+ * Controls for app screens. Type comes from globals.css: title, body and small.
+ * --brand is the restaurant's own colour where a screen sets it, else our green.
+ */
+.app-screen {
+  --brand: var(--accent-contrast);
+  --brand-ink: var(--photo-ink);
+  min-height: 100dvh;
+  overflow-wrap: break-word;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Date pickers, lists and scrollbars the browser draws itself. */
+.dark .app-screen {
+  color-scheme: dark;
+}
+
+.ui-button {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 1px solid var(--border-control);
+  border-radius: 10px;
+  padding: 0.375rem 1.125rem;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: center;
+  user-select: none;
+  transition: transform 100ms ease-out;
+}
+
+.ui-button svg {
+  flex-shrink: 0;
+}
+
+.ui-button:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+.ui-button:disabled {
+  border-color: transparent;
+  background: var(--surface-low);
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+.ui-button.is-primary:not(:disabled) {
+  border-color: transparent;
+  background: var(--brand);
+  color: var(--brand-ink);
+}
+
+.ui-button.is-danger:not(:disabled) {
+  border-color: transparent;
+  background: var(--danger-text);
+  color: var(--bg-warm);
+}
+
+.ui-button.is-icon {
+  width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+  padding: 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ui-button:hover:not(:disabled, .is-primary, .is-danger) {
+    background: var(--surface-low);
+  }
+
+  .ui-button.is-primary:hover:not(:disabled) {
+    filter: brightness(1.06);
+  }
+}
+
+/* One of a set, such as a category or a way to split. */
+.ui-choice {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid var(--border-control);
+  border-radius: 10px;
+  padding: 0.25rem 0.875rem;
+  color: var(--text-primary);
+  user-select: none;
+}
+
+.ui-choice[aria-pressed="true"] {
+  border-color: var(--text-primary);
+  background: var(--text-primary);
+  color: var(--bg-warm);
+  font-weight: 600;
+}
+
+.ui-choice:disabled {
+  border-style: dashed;
+  color: var(--text-muted);
+  cursor: not-allowed;
+}
+
+/* Body size also stops iPhones from zooming in on focus. */
+.ui-input {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  border: 1px solid var(--border-control);
+  border-radius: 10px;
+  padding: 0.5rem 0.875rem;
+  background: var(--surface);
+  color: var(--text-primary);
+}
+
+.app-screen .ui-input::placeholder {
+  color: var(--text-muted);
+  opacity: 1;
+}
+
+select.ui-input {
+  cursor: pointer;
+}
+
+.ui-switch {
+  position: relative;
+  width: 52px;
+  height: 32px;
+  flex-shrink: 0;
+  appearance: none;
+  border: 1px solid var(--border-control);
+  border-radius: 999px;
+  background: var(--surface-low);
+  cursor: pointer;
+}
+
+.ui-switch::before {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: var(--border-control);
+  content: "";
+  transition: transform 120ms ease-out;
+}
+
+.ui-switch:checked {
+  border-color: var(--accent-text);
+  background: var(--accent-text);
+}
+
+.ui-switch:checked::before {
+  background: var(--bg-warm);
+  transform: translateX(20px);
+}
+
+.ui-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  border-radius: 10px;
+  padding: 0.75rem 0.875rem;
+  background: var(--surface-container);
+  color: var(--text-primary);
+}
+
+.ui-notice > svg {
+  margin-top: 0.2rem;
+  flex-shrink: 0;
+}
+
+.ui-notice.is-warn {
+  background: var(--warn-bg);
+  color: var(--warn-text);
+}
+
+.ui-notice.is-danger {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+}
+
+/* A native dialog, so focus, Escape and the page behind it are handled for us. */
+.ui-sheet {
+  width: 100%;
+  max-width: 34rem;
+  max-height: 92dvh;
+  margin: auto auto 0;
+  border: 0;
+  border-radius: 20px 20px 0 0;
+  padding: 0;
+  background: var(--bg-warm);
+  color: inherit;
+  overflow: hidden;
+}
+
+.ui-sheet[open] {
+  display: flex;
+  flex-direction: column;
+  animation: sheetIn 180ms var(--ease-out-strong);
+}
+
+.ui-sheet::backdrop {
+  background: rgb(14 20 16 / 0.6);
+  animation: sheetFade 150ms ease-out;
+}
+
+.ui-sheet-body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 1.25rem 1.25rem;
+}
+
+.ui-sheet-foot {
+  border-top: 1px solid var(--border-subtle);
+  padding: 0.875rem 1.25rem calc(0.875rem + env(safe-area-inset-bottom));
+}
+
+html:has(.ui-sheet[open]) {
+  overflow: hidden;
+}
+
+@media (min-width: 640px) {
+  .ui-sheet {
+    margin: auto;
+    border-radius: 20px;
+  }
+}
+
+@keyframes sheetIn {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+}
+
+@keyframes sheetFade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Paper is white, whatever theme the screen is in. */
+@media print {
+  .app-screen,
+  .dark .app-screen {
+    color-scheme: light;
+    --bg-warm: #ffffff;
+    --surface: #ffffff;
+    --surface-low: #e6e6e6;
+    --text-primary: #000000;
+    --text-muted: #333333;
+    --accent-text: #2f5d46;
+    --border-subtle: #bbbbbb;
+    --border-control: #777777;
+    min-height: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-switch::before {
+    transition: none;
+  }
+
+  .ui-sheet[open] {
+    animation-name: sheetFade;
+  }
+
+  .ui-button {
+    transition: none;
+  }
+
+  .ui-button:active:not(:disabled) {
+    transform: none;
+  }
+}

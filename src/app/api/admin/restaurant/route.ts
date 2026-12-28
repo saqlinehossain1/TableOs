@@ -4,6 +4,8 @@ import { getDb } from "@/db";
 import { restaurants } from "@/db/schema";
 import { getVerifiedSession } from "@/lib/auth";
 import { decryptText, encryptText } from "@/lib/crypto";
+import { readJson } from "@/lib/read-json";
+import { isDuplicate } from "@/lib/utils";
 import { updateRestaurantProfileSchema } from "@/lib/validation";
 
 function requireActiveAdminSession(
@@ -20,6 +22,12 @@ function requireActiveAdminSession(
   }
   return { session };
 }
+
+const codeTaken = () =>
+  NextResponse.json(
+    { error: "This restaurant code is already in use. Pick another." },
+    { status: 409 },
+  );
 
 export async function GET() {
   const auth = requireActiveAdminSession(await getVerifiedSession());
@@ -70,7 +78,7 @@ export async function PATCH(request: Request) {
 
   let body: unknown;
   try {
-    body = await request.json();
+    body = await readJson(request, 1_300_000);
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
@@ -86,6 +94,17 @@ export async function PATCH(request: Request) {
   const data = parsed.data;
   const db = getDb();
 
+  if (
+    data.slug !== undefined &&
+    data.slug !== auth.session.restaurant.slug &&
+    auth.session.staff.role !== "OWNER"
+  ) {
+    return NextResponse.json(
+      { error: "Only the owner can change the restaurant code." },
+      { status: 403 },
+    );
+  }
+
   if (data.slug !== undefined) {
     const [existingSlug] = await db
       .select({ id: restaurants.id })
@@ -99,14 +118,11 @@ export async function PATCH(request: Request) {
       .limit(1);
 
     if (existingSlug) {
-      return NextResponse.json(
-        { error: "This restaurant code is already in use. Pick another." },
-        { status: 409 },
-      );
+      return codeTaken();
     }
   }
 
-  const [updated] = await db
+  const saved = await db
     .update(restaurants)
     .set({
       ...(data.name !== undefined ? { name: data.name } : {}),
@@ -149,9 +165,14 @@ export async function PATCH(request: Request) {
       subscriptionPlan: restaurants.subscriptionPlan,
       subscriptionStatus: restaurants.subscriptionStatus,
       maxTables: restaurants.maxTables,
+    })
+    .catch((error) => {
+      if (isDuplicate(error)) return null;
+      throw error;
     });
 
-  const { wifiPasswordEnc, ...rest } = updated;
+  if (!saved) return codeTaken();
+  const { wifiPasswordEnc, ...rest } = saved[0];
   return NextResponse.json({
     restaurant: {
       ...rest,

@@ -1,0 +1,422 @@
+/* The guest's phone: menu, waiting for the food, and the table games. */
+
+/* ---------- Menu ---------- */
+/* The restaurant's own colour, thinned until ordinary text reads well on it. */
+.guest-head {
+  overflow: hidden;
+  background: linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--brand) 16%, var(--bg-warm)),
+    var(--bg-warm)
+  );
+}
+
+.guest-head.is-menu {
+  border-radius: 0 0 24px 24px;
+  background: color-mix(in oklab, var(--brand) 16%, var(--bg-warm));
+  padding-bottom: 1rem;
+}
+
+.guest-plate {
+  width: 8.5rem;
+  height: 8.5rem;
+  margin: 0 -1.75rem -2rem 0;
+  border: 5px solid var(--surface);
+  border-radius: 50%;
+}
+
+@media (min-width: 640px) {
+  .guest-plate {
+    margin-right: 0;
+  }
+}
+
+.dish-card {
+  position: relative;
+  display: flex;
+  min-height: 8rem;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  background: var(--surface);
+  transition: transform 120ms ease-out;
+}
+
+.dish-card:has(button:active) {
+  transform: scale(0.985);
+}
+
+.dish-card:has(:focus-visible) {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.app-screen .dish-card :focus-visible {
+  outline: none;
+}
+
+/* ---------- Waiting for the food ---------- */
+.wait-scene {
+  position: relative;
+  display: grid;
+  width: 5.5rem;
+  height: 5.5rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--surface-container);
+  color: var(--accent-text);
+  place-items: center;
+}
+
+.wait-icon {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.wait-scene.is-step-2 .wait-icon {
+  margin-top: 1rem;
+}
+
+.wait-steam {
+  position: absolute;
+  top: 0.75rem;
+  width: 2.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-width: 2;
+}
+
+.wait-steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  text-align: center;
+}
+
+.wait-steps::before,
+.wait-steps::after {
+  position: absolute;
+  top: 6px;
+  left: 12.5%;
+  width: 75%;
+  height: 4px;
+  border-radius: 4px;
+  background: var(--border-subtle);
+  content: "";
+}
+
+.wait-steps::after {
+  background: var(--accent-text);
+  transform: scaleX(calc(var(--done) / 3));
+  transform-origin: left;
+  transition: transform 600ms var(--ease-out-strong);
+}
+
+.wait-steps li::before {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 16px;
+  height: 16px;
+  margin: 0 auto 0.25rem;
+  border: 3px solid var(--border-subtle);
+  border-radius: 50%;
+  background: var(--surface);
+  content: "";
+}
+
+.wait-steps li.is-done::before {
+  border-color: var(--accent-text);
+  background: var(--accent-text);
+}
+
+.wait-steps li.is-now::before {
+  background: var(--surface);
+}
+
+/* ---------- Games ---------- */
+.game-tile {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  min-height: 4.5rem;
+  flex-direction: column;
+  gap: 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 0.875rem;
+  text-align: left;
+  transition: transform 120ms ease-out;
+}
+
+li:last-child > .game-tile {
+  flex-direction: row;
+  align-items: center;
+}
+
+.game-tile:active {
+  transform: scale(0.98);
+}
+
+.game-disc {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+/* The two players differ in fill as well as colour. */
+.game-disc.is-1 {
+  background: var(--accent-text);
+}
+
+.game-disc.is-2 {
+  background: radial-gradient(
+    circle,
+    var(--surface) 0 32%,
+    var(--warn-text) 35%
+  );
+}
+
+.game-disc.is-winner {
+  outline: 3px solid var(--text-primary);
+  outline-offset: 1px;
+}
+
+.game-four {
+  display: grid;
+  max-width: 22rem;
+  grid-template-columns: repeat(6, 1fr);
+  margin-inline: auto;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--surface-container);
+}
+
+.game-four-column {
+  display: block;
+  padding-block: 4px;
+}
+
+.app-screen .game-four-column:focus-visible {
+  outline-offset: -3px;
+}
+
+.game-hole {
+  display: block;
+  aspect-ratio: 1;
+  margin: 4px;
+  border-radius: 50%;
+  background: var(--bg-warm);
+}
+
+.game-card {
+  display: grid;
+  aspect-ratio: 3 / 4;
+  border-radius: 12px;
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgb(246 245 241 / 0.1) 0 6px,
+      transparent 6px 12px
+    ),
+    var(--accent-contrast);
+  place-items: center;
+}
+
+.game-card.is-up {
+  border: 2px solid var(--border-control);
+  background: var(--surface);
+}
+
+.game-card.is-found {
+  border-color: var(--accent-text);
+  background: var(--surface-container);
+  color: var(--accent-text);
+}
+
+.game-side {
+  display: grid;
+  width: 100%;
+  min-height: 9rem;
+  border-radius: 16px;
+  background: var(--surface-low);
+  place-content: center;
+  text-align: center;
+  touch-action: none;
+  user-select: none;
+}
+
+.game-side.is-go {
+  background: var(--warn-text);
+  color: var(--bg-warm);
+}
+
+.game-side.is-won {
+  background: var(--accent-contrast);
+  color: var(--photo-ink);
+}
+
+.game-plate {
+  display: grid;
+  width: min(100%, 17rem);
+  aspect-ratio: 1;
+  margin-inline: auto;
+  border: 10px solid var(--surface-low);
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 2px var(--border-subtle);
+  place-items: center;
+}
+
+.game-spoon {
+  height: 13rem;
+  fill: var(--accent-text);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .guest-plate {
+    animation: plateIn 700ms var(--ease-out-strong) both;
+  }
+
+  .cart-bar {
+    animation: cartUp 260ms var(--ease-out-strong) both;
+  }
+
+  .cart-hop {
+    animation: cartHop 320ms ease-out;
+  }
+
+  .is-step-0 .wait-icon {
+    animation: bellRing 2.8s ease-in-out infinite;
+    transform-origin: 50% 90%;
+  }
+
+  .is-step-1 .wait-icon {
+    animation: slipIn 500ms var(--ease-out-strong) both;
+  }
+
+  .is-step-2 .wait-icon {
+    animation: potSimmer 1.6s ease-in-out infinite;
+  }
+
+  .is-step-3 .wait-icon {
+    animation: platterIn 700ms var(--ease-out-strong) both;
+  }
+
+  .wait-steam path {
+    animation: steam 2.4s ease-in-out infinite;
+  }
+
+  .wait-steam path:nth-child(2) {
+    animation-delay: 0.5s;
+  }
+
+  .wait-steam path:nth-child(3) {
+    animation-delay: 1s;
+  }
+
+  .wait-steps .is-now::before {
+    animation: stepNow 1.8s ease-out infinite;
+  }
+
+  .talk-card,
+  .game-pop {
+    animation: gamePop 240ms var(--ease-out-strong) both;
+  }
+
+  .game-heart {
+    animation: heartBeat 1.4s ease-in-out 3;
+  }
+
+  .game-hole > .game-disc {
+    animation: discDrop calc(140ms + var(--rows) * 45ms) cubic-bezier(0.5, 0, 0.8, 0.5) both;
+  }
+
+  .game-spoon {
+    transition: transform 2600ms cubic-bezier(0.12, 0.7, 0.12, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dish-card,
+  .game-tile,
+  .wait-steps::after {
+    transition: none;
+  }
+}
+
+@keyframes plateIn {
+  from {
+    opacity: 0;
+    transform: translateX(40%) rotate(50deg);
+  }
+}
+
+@keyframes cartUp {
+  from {
+    transform: translateY(120%);
+  }
+}
+
+@keyframes cartHop {
+  40% {
+    transform: translateY(-5px) rotate(-8deg);
+  }
+}
+
+@keyframes bellRing {
+  0%, 20%, 100% { transform: none; }
+  4%, 12% { transform: rotate(-9deg); }
+  8%, 16% { transform: rotate(9deg); }
+}
+
+@keyframes slipIn {
+  from {
+    opacity: 0;
+    transform: translateY(-60%);
+  }
+}
+
+@keyframes potSimmer {
+  0%, 100% { transform: rotate(-1.5deg); }
+  50% { transform: rotate(1.5deg) translateY(-1px); }
+}
+
+@keyframes platterIn {
+  from {
+    opacity: 0;
+    transform: translateX(-60%);
+  }
+}
+
+@keyframes steam {
+  0% { opacity: 0; transform: translateY(5px); }
+  45% { opacity: 0.9; }
+  100% { opacity: 0; transform: translateY(-5px); }
+}
+
+@keyframes stepNow {
+  from { box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent-text) 55%, transparent); }
+  70%, to { box-shadow: 0 0 0 9px transparent; }
+}
+
+@keyframes gamePop {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+}
+
+@keyframes heartBeat {
+  0%, 40%, 100% { transform: none; }
+  20% { transform: scale(1.18); }
+}
+
+@keyframes discDrop {
+  from {
+    transform: translateY(calc(var(--rows) * -110%));
+  }
+}

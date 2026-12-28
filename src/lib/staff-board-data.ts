@@ -10,6 +10,7 @@ import {
   tableSessions,
   waiterCalls,
 } from "@/db/schema";
+import { calculateSessionBill } from "@/lib/guest-experience";
 
 export type BoardOrderItemDTO = {
   id: string;
@@ -84,6 +85,15 @@ export type BoardTableDTO = {
   readyCount: number;
   openCallCount: number;
   totalBillAmount: number;
+  /** Left to pay, without what a guest already asked to pay. */
+  dueAmount: number;
+  /**
+   * What stays unpaid if the table is closed now. Unfinished orders are not
+   * billed. Below zero when the guest has paid for food that is not there yet.
+   */
+  unpaidAtClose: number;
+  /** What the waiter still has to give back to the guest. */
+  refundDue: number;
   latestPayment: BoardPaymentDTO | null;
   orders: BoardOrderDTO[];
 };
@@ -286,7 +296,14 @@ export async function getWaiterBoardData(
   const boardTables: BoardTableDTO[] = tables.map((table) => {
     const session = sessionByTableId.get(table.id) || null;
     const tOrders = session ? ordersBySessionId.get(session.id) || [] : [];
-    const activeNonCancelled = tOrders.filter((o) => o.status !== "CANCELLED");
+    const tPayments = session
+      ? serializedPayments.filter((p) => p.tableSessionId === session.id)
+      : [];
+    const bill = calculateSessionBill(tOrders, tPayments);
+    const billAtClose = calculateSessionBill(
+      tOrders.filter((o) => o.status === "READY" || o.status === "SERVED"),
+      tPayments,
+    );
 
     return {
       id: table.id,
@@ -311,10 +328,11 @@ export async function getWaiterBoardData(
       ).length,
       readyCount: tOrders.filter((o) => o.status === "READY").length,
       openCallCount: openCallsByTableId.get(table.id) || 0,
-      totalBillAmount:
-        Math.round(
-          activeNonCancelled.reduce((sum, o) => sum + o.totalAmount, 0) * 100,
-        ) / 100,
+      totalBillAmount: bill.totalAmount,
+      dueAmount: bill.availableToRequest,
+      unpaidAtClose:
+        Math.round((billAtClose.totalAmount - billAtClose.paidAmount) * 100) / 100,
+      refundDue: bill.refundDue,
       latestPayment: session
         ? latestPaymentBySessionId.get(session.id) || null
         : null,

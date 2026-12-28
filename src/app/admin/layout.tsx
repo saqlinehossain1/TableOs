@@ -1,10 +1,10 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
-import { AdminNav } from "@/components/admin-nav";
-import { AdminPageTransition } from "@/components/admin-page-transition";
+import { AdminShell } from "@/components/admin-shell";
 import { getDb } from "@/db";
-import { restaurants } from "@/db/schema";
+import { restaurants, subscriptionPayments } from "@/db/schema";
 import { getVerifiedSession, resolveRedirectPath } from "@/lib/auth";
+import { daysLeft, REMIND_DAYS, serviceStopsAt } from "@/lib/plans";
 
 export const dynamic = "force-dynamic";
 
@@ -31,10 +31,9 @@ export default async function AdminLayout({
   const [restaurant] = await db
     .select({
       name: restaurants.name,
-      slug: restaurants.slug,
       accentColor: restaurants.accentColor,
       logoUrl: restaurants.logoUrl,
-      subscriptionStatus: restaurants.subscriptionStatus,
+      plan: restaurants.subscriptionPlan,
     })
     .from(restaurants)
     .where(eq(restaurants.id, session.restaurant.id))
@@ -44,27 +43,33 @@ export default async function AdminLayout({
     redirect("/login");
   }
 
+  const endsAt = session.restaurant.planEndsAt;
+  const left = endsAt && daysLeft(endsAt);
+  const planNotice =
+    endsAt && left !== null && left <= REMIND_DAYS
+      ? {
+          plan: restaurant.plan,
+          daysLeft: left,
+          stopsAt: serviceStopsAt(endsAt).toISOString(),
+          checking:
+            (await db.$count(
+              subscriptionPayments,
+              and(
+                eq(subscriptionPayments.restaurantId, session.restaurant.id),
+                eq(subscriptionPayments.status, "PENDING"),
+              ),
+            )) > 0,
+        }
+      : undefined;
+
   return (
-    <div
-      className="min-h-screen bg-transparent"
-      style={
-        {
-          "--restaurant-accent": restaurant.accentColor,
-          "--accent-primary": restaurant.accentColor,
-        } as React.CSSProperties
-      }
+    <AdminShell
+      restaurant={restaurant}
+      user={{ name: session.staff.name, role: session.staff.role }}
+      supportSession={session.supportSession}
+      planNotice={planNotice}
     >
-      <AdminNav
-        restaurantName={restaurant.name}
-        restaurantSlug={restaurant.slug}
-        accentColor={restaurant.accentColor}
-        logoUrl={restaurant.logoUrl}
-        subscriptionStatus={restaurant.subscriptionStatus}
-        userName={session.staff.name}
-        userRole={session.staff.role}
-        supportSession={session.supportSession}
-      />
-      <AdminPageTransition>{children}</AdminPageTransition>
-    </div>
+      {children}
+    </AdminShell>
   );
 }

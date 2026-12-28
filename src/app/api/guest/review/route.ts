@@ -8,14 +8,16 @@ import {
   reviews,
   tableSessions,
 } from "@/db/schema";
+import { effectiveStatus } from "@/lib/plans";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { readJson } from "@/lib/read-json";
 import { getClientIp } from "@/lib/utils";
 import { guestReviewSchema } from "@/lib/validation";
 
 export async function POST(request: Request) {
   let body: unknown;
   try {
-    body = await request.json();
+    body = await readJson(request);
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
@@ -37,7 +39,7 @@ export async function POST(request: Request) {
     .where(eq(restaurants.slug, data.slug))
     .limit(1);
 
-  if (!restaurant || restaurant.subscriptionStatus !== "ACTIVE") {
+  if (!restaurant || effectiveStatus(restaurant) !== "ACTIVE") {
     return NextResponse.json({ error: "Restaurant unavailable" }, { status: 403 });
   }
 

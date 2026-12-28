@@ -1,7 +1,8 @@
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import {
+  menuCategories,
   menuItems,
   orderItems,
   orders,
@@ -14,6 +15,7 @@ import {
   resolveGuestWifi,
 } from "@/lib/guest-experience";
 import { verifyActiveGuestSession } from "@/lib/table-session";
+import { hasNul } from "@/lib/utils";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -21,7 +23,7 @@ export async function GET(request: Request) {
   const qrToken = searchParams.get("qrToken") || "";
   const sessionToken = searchParams.get("sessionToken") || "";
 
-  if (!slug || !qrToken || !sessionToken) {
+  if (!slug || !qrToken || !sessionToken || hasNul(slug, qrToken, sessionToken)) {
     return NextResponse.json(
       { error: "Missing session parameters" },
       { status: 400 },
@@ -80,9 +82,10 @@ export async function GET(request: Request) {
       db
         .select({
           id: menuItems.id,
-          isAvailable: menuItems.isAvailable,
+          isAvailable: sql<boolean>`${menuItems.isAvailable} and ${menuCategories.isActive}`,
         })
         .from(menuItems)
+        .innerJoin(menuCategories, eq(menuItems.categoryId, menuCategories.id))
         .where(eq(menuItems.restaurantId, verified.restaurant.id)),
       db
         .select({
@@ -116,7 +119,7 @@ export async function GET(request: Request) {
 
   const bill = calculateSessionBill(sessionOrders, sessionPayments);
   const wifi = resolveGuestWifi(
-    verified.session.status,
+    verified.session,
     verified.restaurant.wifiSsid,
     verified.restaurant.wifiPasswordEnc,
   );

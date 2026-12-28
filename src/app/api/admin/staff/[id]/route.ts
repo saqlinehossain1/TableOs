@@ -4,6 +4,9 @@ import { getDb } from "@/db";
 import { staffMembers } from "@/db/schema";
 import { getVerifiedSession, hashSecret, verifySecret } from "@/lib/auth";
 import { decryptText, encryptText } from "@/lib/crypto";
+import { mayManagePerson } from "@/lib/owner-only";
+import { readJson } from "@/lib/read-json";
+import { isUuid } from "@/lib/utils";
 import { updateStaffSchema } from "@/lib/validation";
 
 export async function PATCH(
@@ -21,10 +24,13 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
+  if (!isUuid(id)) {
+    return NextResponse.json({ error: "Staff member not found" }, { status: 404 });
+  }
 
   let body: unknown;
   try {
-    body = await request.json();
+    body = await readJson(request);
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
@@ -51,6 +57,13 @@ export async function PATCH(
 
   if (!target) {
     return NextResponse.json({ error: "Staff member not found" }, { status: 404 });
+  }
+
+  if (!mayManagePerson(session.staff.role, target.role)) {
+    return NextResponse.json(
+      { error: "Only the owner can change this person." },
+      { status: 403 },
+    );
   }
 
   if (target.role === "OWNER" && parsed.data.isActive === false) {

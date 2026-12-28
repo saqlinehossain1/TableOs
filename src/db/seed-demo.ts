@@ -11,6 +11,7 @@ import {
   restaurantTables,
   staffMembers,
 } from "./schema";
+import { assertLocalDatabase } from "./seed-guard";
 import { encryptText } from "../lib/crypto";
 import { generateTableQrToken } from "../lib/tokens";
 
@@ -247,6 +248,7 @@ async function seedDemoMenuAndTables(
 }
 
 async function seedDemo() {
+  assertLocalDatabase(process.env.DATABASE_URL);
   const db = getDb();
 
   const existingRestaurant = await db

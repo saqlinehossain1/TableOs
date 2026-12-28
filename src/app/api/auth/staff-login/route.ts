@@ -1,16 +1,18 @@
-import { and, eq, isNotNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
-import { restaurants, staffMembers } from "@/db/schema";
+import { staffDevices, staffMembers } from "@/db/schema";
 import { setSessionCookie, verifySecret } from "@/lib/auth";
-import { checkRateLimit } from "@/lib/rate-limit";
-import { getClientIp } from "@/lib/utils";
+import { checkSharedLimit, refundSharedLimit } from "@/lib/shared-limit";
+import { readJson } from "@/lib/read-json";
+import { findDevice, readDeviceToken, setDeviceCookie } from "@/lib/staff-device";
 import { staffPinLoginSchema } from "@/lib/validation";
 
+/** A PIN only works on a phone or tablet that the owner has linked. */
 export async function POST(request: Request) {
   let body: unknown;
   try {
-    body = await request.json();
+    body = await readJson(request);
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
@@ -23,13 +25,18 @@ export async function POST(request: Request) {
     );
   }
 
-  const { restaurantSlug, pin } = parsed.data;
-  const ip = getClientIp(request.headers);
-  const rate = checkRateLimit(
-    `staff-pin:${ip}:${restaurantSlug}`,
-    5,
-    10 * 60 * 1000,
-  );
+  const token = await readDeviceToken();
+  const device = await findDevice(token);
+  if (!token || !device) {
+    return NextResponse.json(
+      { error: "This phone is not linked to a restaurant." },
+      { status: 409 },
+    );
+  }
+
+  // Counted per phone, so one person's mistakes do not lock out the others.
+  const limitKey = `staff-pin:${device.id}`;
+  const rate = await checkSharedLimit(limitKey, 5, 10 * 60 * 1000);
   if (!rate.allowed) {
     return NextResponse.json(
       {
@@ -39,36 +46,14 @@ export async function POST(request: Request) {
     );
   }
 
-  const db = getDb();
-  const [restaurant] = await db
-    .select({
-      id: restaurants.id,
-      slug: restaurants.slug,
-      subscriptionStatus: restaurants.subscriptionStatus,
-    })
-    .from(restaurants)
-    .where(eq(restaurants.slug, restaurantSlug))
-    .limit(1);
-
-  if (!restaurant) {
+  if (device.subscriptionStatus !== "ACTIVE") {
     return NextResponse.json(
-      { error: "Invalid restaurant code or PIN." },
-      { status: 401 },
-    );
-  }
-
-  if (restaurant.subscriptionStatus !== "ACTIVE") {
-    return NextResponse.json(
-      {
-        error:
-          restaurant.subscriptionStatus === "SUSPENDED"
-            ? "This restaurant account is currently suspended."
-            : "This restaurant is awaiting Super Admin approval.",
-      },
+      { error: "This restaurant is not active." },
       { status: 403 },
     );
   }
 
+  const db = getDb();
   const candidates = await db
     .select({
       id: staffMembers.id,
@@ -79,34 +64,45 @@ export async function POST(request: Request) {
     .from(staffMembers)
     .where(
       and(
-        eq(staffMembers.restaurantId, restaurant.id),
+        eq(staffMembers.restaurantId, device.restaurantId),
         eq(staffMembers.isActive, true),
         isNotNull(staffMembers.pinHash),
+        // A shared tablet stands in the open, so it never opens the admin.
+        device.staffId
+          ? eq(staffMembers.id, device.staffId)
+          : inArray(staffMembers.role, ["WAITER", "KITCHEN"]),
       ),
     );
 
   let matchedMember: (typeof candidates)[number] | null = null;
   for (const candidate of candidates) {
-    if (candidate.pinHash && (await verifySecret(pin, candidate.pinHash))) {
+    if (
+      candidate.pinHash &&
+      (await verifySecret(parsed.data.pin, candidate.pinHash))
+    ) {
       matchedMember = candidate;
       break;
     }
   }
 
   if (!matchedMember) {
-    return NextResponse.json(
-      { error: "Invalid restaurant code or PIN." },
-      { status: 401 },
-    );
+    return NextResponse.json({ error: "Wrong PIN." }, { status: 401 });
   }
+  await refundSharedLimit(limitKey);
 
+  await db
+    .update(staffDevices)
+    .set({ lastUsedAt: new Date() })
+    .where(eq(staffDevices.id, device.id));
+  await setDeviceCookie(token);
   await setSessionCookie({
     sessionType: "STAFF_PIN",
     staffId: matchedMember.id,
-    restaurantId: restaurant.id,
+    deviceId: device.id,
+    restaurantId: device.restaurantId,
     restaurantRole: matchedMember.role,
     name: matchedMember.name,
-  });
+  }, matchedMember.pinHash);
 
   const redirectTo =
     matchedMember.role === "KITCHEN"

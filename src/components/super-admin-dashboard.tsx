@@ -1,29 +1,27 @@
 "use client";
 
-import {
-  Check,
-  Copy,
-  Eye,
-  History,
-  PauseCircle,
-  PlayCircle,
-  QrCode,
-  Search,
-  ShieldCheck,
-  XCircle,
-} from "lucide-react";
+import { Copy } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
-import { BlurFade } from "@/components/motion-primitives";
-import { ButtonSpinner } from "@/components/ui/loaders";
+import { type ReactNode, useEffect, useState } from "react";
+import { useAdmin } from "@/components/admin-shell";
+import { DemoRestaurantPanel } from "@/components/demo-restaurant-panel";
 import {
-  BorderBeamCard,
-  MagicCard,
-  NumberTicker,
-} from "@/components/ui/magic-ui";
-import { LogoutButton } from "./logout-button";
-import { StatusBadge } from "./status-badge";
-import { ThemeToggle } from "./theme-toggle";
+  ConfirmSheet,
+  Field,
+  Figures,
+  FormSheet,
+  PageTitle,
+  Panel,
+  useSend,
+} from "@/components/ui/admin-parts";
+import { Choices, Notice } from "@/components/ui/app-kit";
+import { BusyButton } from "@/components/ui/staff-parts";
+import { formatTaka } from "@/lib/money";
+import { dayToEnd, endToDay, formatDay, PLAN_COPY } from "@/lib/plan-copy";
+import { PLAN_IDS } from "@/lib/plans";
+import type { PlanPaymentItem } from "@/lib/subscription";
+import { describeLog, SUPER_COPY } from "@/lib/super-copy";
+import { cn } from "@/lib/utils";
 
 export type SuperAdminRestaurantRow = {
   id: string;
@@ -34,10 +32,15 @@ export type SuperAdminRestaurantRow = {
   subscriptionPlan: "TRIAL" | "BASIC" | "PRO";
   subscriptionStatus: "PENDING_APPROVAL" | "ACTIVE" | "SUSPENDED" | "REJECTED";
   maxTables: number;
+  planEndsAt: string | null;
+  /** Suspended because the plan ran out, not by hand. */
+  planOver: boolean;
   createdAt: string;
   ownerName: string;
   ownerEmail: string;
   staffCount: number;
+  /** Made by the demo button, so it can be deleted by it too. */
+  isDemo: boolean;
 };
 
 export type SuperAdminPlatformMetrics = {
@@ -55,554 +58,645 @@ export type SuperAdminAuditLogRow = {
   createdAt: string;
 };
 
+export type SuperAdminPaymentRow = PlanPaymentItem & { restaurantName: string };
+
+type Row = SuperAdminRestaurantRow;
+type Status = Row["subscriptionStatus"];
+type Plan = Row["subscriptionPlan"];
+type Change = Partial<
+  Pick<Row, "subscriptionStatus" | "subscriptionPlan" | "maxTables" | "planEndsAt">
+>;
+
+const STATUSES: Status[] = ["ACTIVE", "PENDING_APPROVAL", "SUSPENDED", "REJECTED"];
+const PAGE_SIZE = 40;
+/** Below this many restaurants the whole list is quicker to read than to search. */
+const SEARCH_FROM = 8;
+
 export function SuperAdminDashboard({
-  adminName,
   initialRestaurants,
-  platformMetrics = { estimatedMrr: 0, totalPaidSales: 0, totalOrdersCount: 0 },
-  auditLogs = [],
+  platformMetrics,
+  auditLogs,
+  payments,
 }: {
-  adminName: string;
-  initialRestaurants: SuperAdminRestaurantRow[];
-  platformMetrics?: SuperAdminPlatformMetrics;
-  auditLogs?: SuperAdminAuditLogRow[];
+  initialRestaurants: Row[];
+  platformMetrics: SuperAdminPlatformMetrics;
+  auditLogs: SuperAdminAuditLogRow[];
+  /** Payments that wait for a check, oldest first. */
+  payments: SuperAdminPaymentRow[];
 }) {
+  const { lang, t, say, when } = useAdmin();
+  const words = SUPER_COPY[lang];
   const router = useRouter();
+  const send = useSend();
   const [restaurants, setRestaurants] = useState(initialRestaurants);
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [supportBusyId, setSupportBusyId] = useState<string | null>(null);
-  const [copiedLink, setCopiedLink] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState<Status | "ALL">("ALL");
+  const [plan, setPlan] = useState<Plan | "ALL">("ALL");
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const [busy, setBusy] = useState<string[]>([]);
+  const [open, setOpen] = useState<{
+    sheet: "manage" | "decline" | "suspend";
+    id: string;
+  } | null>(null);
+  const [review, setReview] = useState<{
+    payment: SuperAdminPaymentRow;
+    found: boolean;
+  } | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [planFilter, setPlanFilter] = useState<"ALL" | "TRIAL" | "BASIC" | "PRO">("ALL");
-  const [statusFilter, setStatusFilter] = useState<
-    "ALL" | "PENDING_APPROVAL" | "ACTIVE" | "SUSPENDED" | "REJECTED"
-  >("ALL");
+  // Fees and the list of changes come fresh from the server after each save.
+  useEffect(() => setRestaurants(initialRestaurants), [initialRestaurants]);
 
-  const pendingList = restaurants.filter(
-    (r) => r.subscriptionStatus === "PENDING_APPROVAL",
+  const waiting = restaurants.filter((row) => row.subscriptionStatus === "PENDING_APPROVAL");
+  const query = search.trim().toLowerCase();
+  const shown = restaurants.filter(
+    (row) =>
+      (status === "ALL" || row.subscriptionStatus === status) &&
+      (plan === "ALL" || row.subscriptionPlan === plan) &&
+      [row.name, row.slug, row.ownerName, row.ownerEmail, row.phone].some((text) =>
+        text.toLowerCase().includes(query),
+      ),
   );
-  const activeCount = restaurants.filter(
-    (r) => r.subscriptionStatus === "ACTIVE",
-  ).length;
-  const suspendedCount = restaurants.filter(
-    (r) => r.subscriptionStatus === "SUSPENDED",
-  ).length;
+  const current = restaurants.find((row) => row.id === open?.id);
 
-  const filteredRestaurants = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return restaurants.filter((row) => {
-      if (planFilter !== "ALL" && row.subscriptionPlan !== planFilter) {
-        return false;
-      }
-      if (statusFilter !== "ALL" && row.subscriptionStatus !== statusFilter) {
-        return false;
-      }
-      if (
-        q &&
-        !row.name.toLowerCase().includes(q) &&
-        !row.slug.toLowerCase().includes(q) &&
-        !row.ownerEmail.toLowerCase().includes(q) &&
-        !row.ownerName.toLowerCase().includes(q)
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [restaurants, searchQuery, planFilter, statusFilter]);
+  /** Saves a change. Returns what went wrong, or null. */
+  async function change(row: Row, body: Change, done: string): Promise<string | null> {
+    const result = await send<{ restaurant: Row }>(
+      "PATCH",
+      `/api/super-admin/restaurants/${row.id}`,
+      body,
+      { 403: t.error.signedOut, 409: words.endFirst },
+    );
+    if (!result.data) return result.error;
+    const { subscriptionStatus, subscriptionPlan, maxTables, planEndsAt, planOver } =
+      result.data.restaurant;
+    setRestaurants((all) =>
+      all.map((item) =>
+        item.id === row.id
+          ? {
+              ...item,
+              subscriptionStatus,
+              subscriptionPlan,
+              maxTables,
+              planEndsAt,
+              planOver,
+            }
+          : item,
+      ),
+    );
+    setOpen(null);
+    say(done);
+    router.refresh();
+    return null;
+  }
 
-  async function copySignupLink() {
+  async function answer({ payment, found }: NonNullable<typeof review>) {
+    const result = await send(
+      "POST",
+      `/api/super-admin/payments/${payment.id}`,
+      { found },
+      { 403: t.error.signedOut, 409: words.paymentChanged },
+    );
+    if (result.error) return result.error;
+    setReview(null);
+    say(
+      (found ? words.receivedDone : words.notReceivedDone)(payment.restaurantName),
+    );
+    router.refresh();
+    return null;
+  }
+
+  async function whileBusy(id: string, action: () => Promise<string | null>) {
+    setBusy((ids) => [...ids, id]);
+    const failed = await action();
+    if (failed) say(failed, false);
+    setBusy((ids) => ids.filter((other) => other !== id));
+  }
+
+  const approve = (row: Row) =>
+    change(row, { subscriptionStatus: "ACTIVE" }, words.approved(row.name));
+
+  async function openAdmin(row: Row) {
+    const result = await send<{ redirectTo?: string }>(
+      "POST",
+      "/api/super-admin/support-view",
+      { restaurantId: row.id },
+      { 403: t.error.signedOut, 409: words.notActive },
+    );
+    if (!result.data) return result.error;
+    router.push(result.data.redirectTo || "/admin");
+    router.refresh();
+    return null;
+  }
+
+  async function copyLink() {
     const url = `${window.location.origin}/register`;
-    await navigator.clipboard.writeText(url);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2000);
-  }
-
-  async function updateRestaurant(
-    id: string,
-    payload: {
-      subscriptionStatus?: "PENDING_APPROVAL" | "ACTIVE" | "SUSPENDED" | "REJECTED";
-      subscriptionPlan?: "TRIAL" | "BASIC" | "PRO";
-      maxTables?: number;
-    },
-  ) {
-    setBusyId(id);
-    setFeedback(null);
     try {
-      const res = await fetch(`/api/super-admin/restaurants/${id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setFeedback(data.error || "Update failed");
-        return;
-      }
-
-      setRestaurants((prev) =>
-        prev.map((item) =>
-          item.id === id
-            ? {
-                ...item,
-                subscriptionStatus: data.restaurant.subscriptionStatus,
-                subscriptionPlan: data.restaurant.subscriptionPlan,
-                maxTables: data.restaurant.maxTables,
-              }
-            : item,
-        ),
-      );
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function enterSupportView(restaurantId: string) {
-    setSupportBusyId(restaurantId);
-    setFeedback(null);
-    try {
-      const res = await fetch("/api/super-admin/support-view", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ restaurantId }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setFeedback(data.error || "Could not launch Support View.");
-        return;
-      }
-      router.push(data.redirectTo || "/admin");
-      router.refresh();
-    } finally {
-      setSupportBusyId(null);
+      await navigator.clipboard.writeText(url);
+      say(words.linkCopied);
+    } catch {
+      say(words.linkFailed(url), false);
     }
   }
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-transparent">
-      <header className="sticky top-0 z-30 border-b border-[#E1DED4] bg-[#F6F5F1]/90 backdrop-blur-sm">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-6 py-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#2F5D46] text-[#F6F5F1] shadow-[0_1px_2px_#1c211e0a]">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="font-display text-xl font-semibold tracking-[-0.02em] text-[#1C211E]">
-                  TableOS Super Admin
-                </h1>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E3EAE4] px-2.5 py-0.5 text-[11px] font-semibold text-[#2F5D46]">
-                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#2F5D46]" />
-                  Platform Live
-                </span>
-              </div>
-              <p className="text-xs text-[#5F665E]">
-                Executive Console · Signed in as{" "}
-                <span className="font-semibold text-[#1C211E]">{adminName}</span>
-              </p>
-            </div>
-          </div>
+    <>
+      <PageTitle title={words.title}>
+        <button type="button" onClick={copyLink} className="ui-button">
+          <Copy aria-hidden className="h-5 w-5" />
+          {words.signupLink}
+        </button>
+      </PageTitle>
 
-          <div className="flex items-center gap-3">
-            <ThemeToggle />
-            <button
-              type="button"
-              onClick={copySignupLink}
-              className="btn-lift inline-flex cursor-pointer items-center gap-2 rounded-[10px] border border-[#2F5D46]/25 bg-[#E3EAE4] px-3.5 py-2 text-xs font-semibold text-[#2F5D46] hover:bg-[#2F5D46] hover:text-[#F6F5F1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D46]"
-            >
-              {copiedLink ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-emerald-600" />
-                  Signup Link Copied
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" />
-                  Copy Owner Signup Link
-                </>
-              )}
-            </button>
-            <LogoutButton />
-          </div>
-        </div>
-      </header>
-
-      <main className="relative mx-auto max-w-7xl space-y-7 px-6 py-8">
-        {feedback && (
-          <div
-            role="alert"
-            className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700"
-          >
-            {feedback}
-          </div>
-        )}
-
-        {/* Platform Revenue & Tenant KPIs */}
-        <BlurFade>
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
-            <BorderBeamCard className="lg:col-span-2">
-              <div className="p-5">
-                <p className="text-xs font-medium text-zinc-500">
-                  Estimated SaaS MRR
+      {payments.length > 0 && (
+        <section aria-labelledby="payments" className="mt-5">
+          <h2 id="payments" className="font-semibold">
+            {words.payments(payments.length)}
+          </h2>
+          <p className="text-(--text-muted)">{words.paymentsText}</p>
+          <ul className="mt-3 grid gap-3 md:grid-cols-2">
+            {payments.map((payment) => (
+              <li
+                key={payment.id}
+                className="flex min-w-0 flex-col rounded-[14px] border border-(--warn-text) bg-(--surface) p-4 leading-snug"
+              >
+                <h3 className="font-semibold">{payment.restaurantName}</h3>
+                <p>
+                  {words.plans[payment.plan]}, {formatTaka(payment.amount)}
                 </p>
-                <p className="mt-2 text-3xl font-semibold tracking-[-0.02em] tabular-nums text-zinc-900">
-                  <NumberTicker value={platformMetrics.estimatedMrr} prefix="৳" />
-                </p>
-                <p className="mt-1 text-xs text-zinc-500">
-                  Active BASIC &amp; PRO subscriptions
-                </p>
-              </div>
-            </BorderBeamCard>
-
-            <MagicCard className="rounded-3xl p-5 lg:col-span-2">
-              <p className="text-xs font-medium text-zinc-500">
-                Platform Settled Sales (Paid)
-              </p>
-              <p className="mt-2 text-3xl font-semibold tracking-[-0.02em] tabular-nums text-emerald-700">
-                <NumberTicker
-                  value={platformMetrics.totalPaidSales}
-                  prefix="৳"
+                <Details
+                  lines={[
+                    [
+                      PLAN_COPY[lang].methods[payment.method],
+                      <strong key="trx" className="select-all">
+                        {payment.trxId}
+                      </strong>,
+                    ],
+                    [words.sentFrom, payment.senderPhone],
+                    [words.sentAt, when(payment.createdAt)],
+                  ]}
                 />
-              </p>
-              <p className="mt-1 text-xs tabular-nums text-zinc-500">
-                Across {platformMetrics.totalOrdersCount.toLocaleString("en-US")}{" "}
-                platform orders
-              </p>
-            </MagicCard>
-
-            <MagicCard className="rounded-3xl p-5">
-              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.03em] text-zinc-500">
-                Tenants
-              </p>
-              <p className="mt-2 font-mono text-3xl font-bold tabular-nums text-zinc-900">
-                {activeCount} / {restaurants.length}
-              </p>
-              <p className="mt-1 text-xs tabular-nums text-zinc-400">
-                {suspendedCount} suspended
-              </p>
-            </MagicCard>
-
-            <MagicCard className="rounded-3xl border-amber-200 bg-[#FEF3C7]/45 p-5">
-              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.03em] text-amber-800">
-                Pending Approvals
-              </p>
-              <p className="mt-2 font-mono text-3xl font-bold tabular-nums text-amber-800">
-                {pendingList.length}
-              </p>
-              <p className="mt-1 text-xs text-amber-700">
-                Awaiting owner verification
-              </p>
-            </MagicCard>
-          </section>
-        </BlurFade>
-
-        {/* Pending Approval Queue */}
-        {pendingList.length > 0 && (
-          <BlurFade delayMs={60}>
-            <section className="space-y-3">
-              <div>
-                <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-zinc-900">
-                  Pending Restaurant Approvals ({pendingList.length})
-                </h2>
-              <p className="text-xs text-zinc-500">
-                Newly signed-up restaurants awaiting verification before their
-                admin &amp; QR menus unlock.
-              </p>
-            </div>
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {pendingList.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex flex-col justify-between rounded-2xl border border-amber-200 bg-white p-5 shadow-xs"
-                >
-                  <div>
-                    <div className="flex items-start justify-between gap-3">
-                      <div>
-                        <h3 className="text-base font-bold text-zinc-900">
-                          {item.name}
-                        </h3>
-                        <p className="font-mono text-xs text-zinc-500">
-                          /{item.slug}
-                        </p>
-                      </div>
-                      <StatusBadge status={item.subscriptionStatus} />
-                    </div>
-                    <div className="mt-3 space-y-1 text-xs text-zinc-600">
-                      <p>
-                        Owner:{" "}
-                        <span className="font-semibold text-zinc-900">
-                          {item.ownerName}
-                        </span>
-                      </p>
-                      <p>{item.ownerEmail}</p>
-                      <p>{item.phone}</p>
-                      <p className="line-clamp-1">{item.address}</p>
-                    </div>
-                  </div>
-
-                  <div className="mt-4 flex items-center gap-2.5 border-t border-zinc-100 pt-4">
-                    <button
-                      type="button"
-                      disabled={busyId === item.id}
-                      onClick={() =>
-                        updateRestaurant(item.id, { subscriptionStatus: "ACTIVE" })
-                      }
-                      className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-emerald-500 to-emerald-700 px-3 py-2 text-xs font-semibold text-white shadow-[0_4px_12px_-4px_rgba(22,163,74,0.45),inset_0_1px_0_rgba(255,255,255,0.25)] transition hover:brightness-105 disabled:opacity-50"
-                    >
-                      {busyId === item.id ? (
-                        <ButtonSpinner className="h-3.5 w-3.5" />
-                      ) : (
-                        <Check className="h-3.5 w-3.5" />
-                      )}
-                      Approve &amp; Activate
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyId === item.id}
-                      onClick={() =>
-                        updateRestaurant(item.id, { subscriptionStatus: "REJECTED" })
-                      }
-                      className="btn-tactile-outline inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-zinc-700 disabled:opacity-50"
-                    >
-                      <XCircle className="h-3.5 w-3.5 text-rose-600" />
-                      Reject
-                    </button>
-                  </div>
+                <div className="mt-auto flex gap-2 pt-3 *:flex-1">
+                  <button
+                    type="button"
+                    onClick={() => setReview({ payment, found: false })}
+                    className="ui-button px-3!"
+                  >
+                    {words.notReceived}
+                    <span className="sr-only">, {payment.restaurantName}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setReview({ payment, found: true })}
+                    className="ui-button is-primary px-3!"
+                  >
+                    {words.received}
+                    <span className="sr-only">, {payment.restaurantName}</span>
+                  </button>
                 </div>
-              ))}
-            </div>
-            </section>
-          </BlurFade>
-        )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-        {/* All Registered Restaurants Data Table */}
-        <section className="surface-card overflow-hidden rounded-3xl">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-200 px-5 py-4">
-            <div className="flex items-center gap-2">
-              <QrCode className="h-4 w-4 text-[#C2410C]" />
-              <h2 className="font-display text-base font-bold tracking-[-0.015em] text-zinc-900">
-                All Registered Restaurants ({filteredRestaurants.length})
-              </h2>
-            </div>
+      {waiting.length > 0 && (
+        <section aria-labelledby="waiting" className="mt-5">
+          <h2 id="waiting" className="font-semibold">
+            {words.waiting(waiting.length)}
+          </h2>
+          <p className="text-(--text-muted)">{words.waitingText}</p>
+          <ul className="mt-3 grid gap-3 md:grid-cols-2">
+            {waiting.map((row) => (
+              <li
+                key={row.id}
+                className="flex min-w-0 flex-col rounded-[14px] border border-(--warn-text) bg-(--surface) p-4 leading-snug"
+              >
+                <h3 className="font-semibold">{row.name}</h3>
+                <Contact row={row} />
+                <div className="mt-auto flex gap-2 pt-3 *:flex-1">
+                  <button
+                    type="button"
+                    disabled={busy.includes(row.id)}
+                    onClick={() => setOpen({ sheet: "decline", id: row.id })}
+                    className="ui-button px-3!"
+                  >
+                    {words.decline}
+                    <span className="sr-only">, {row.name}</span>
+                  </button>
+                  <BusyButton
+                    busy={busy.includes(row.id)}
+                    onClick={() => whileBusy(row.id, () => approve(row))}
+                    className="is-primary px-3!"
+                  >
+                    {words.approve}
+                    <span className="sr-only">, {row.name}</span>
+                  </BusyButton>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-2 h-3.5 w-3.5 text-zinc-400" />
+      <Figures
+        className="mt-6 sm:grid-cols-3"
+        items={[
+          {
+            label: words.active,
+            value: String(
+              restaurants.filter((row) => row.subscriptionStatus === "ACTIVE").length,
+            ),
+            note: words.ofAll(restaurants.length),
+          },
+          {
+            label: words.fees,
+            value: formatTaka(platformMetrics.estimatedMrr),
+            note: words.feesNote,
+          },
+          {
+            label: words.sales,
+            value: formatTaka(platformMetrics.totalPaidSales),
+            note: words.orders(platformMetrics.totalOrdersCount),
+          },
+        ]}
+      />
+
+      <DemoRestaurantPanel demoName={restaurants.find((row) => row.isDemo)?.name ?? null} />
+
+      <section aria-labelledby="all" className="mt-6">
+        <h2 id="all" className="font-semibold">
+          {words.all}
+        </h2>
+        {restaurants.length === 0 ? (
+          <p className="mt-2">{words.empty}</p>
+        ) : (
+          <>
+            {restaurants.length > SEARCH_FROM && (
+              <div className="mt-3 flex flex-wrap gap-2">
                 <input
                   type="search"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search restaurant or email..."
-                  className="rounded-xl border border-zinc-200 bg-[#FAF8F5] py-1.5 pl-8 pr-3 text-xs outline-none focus:border-orange-500 focus:bg-white"
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setLimit(PAGE_SIZE);
+                  }}
+                  aria-label={words.search}
+                  placeholder={words.search}
+                  className="ui-input min-w-0 flex-[1_1_18rem]"
                 />
-              </div>
-              <select
-                aria-label="Filter by plan"
-                value={planFilter}
-                onChange={(e) =>
-                  setPlanFilter(
-                    e.target.value as "ALL" | "TRIAL" | "BASIC" | "PRO",
-                  )
-                }
-                className="rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700"
-              >
-                <option value="ALL">All Plans</option>
-                <option value="TRIAL">TRIAL</option>
-                <option value="BASIC">BASIC</option>
-                <option value="PRO">PRO</option>
-              </select>
-              <select
-                aria-label="Filter by status"
-                value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(
-                    e.target.value as
-                      | "ALL"
-                      | "PENDING_APPROVAL"
-                      | "ACTIVE"
-                      | "SUSPENDED"
-                      | "REJECTED",
-                  )
-                }
-                className="rounded-xl border border-zinc-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-zinc-700"
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="ACTIVE">Active</option>
-                <option value="PENDING_APPROVAL">Pending</option>
-                <option value="SUSPENDED">Suspended</option>
-                <option value="REJECTED">Rejected</option>
-              </select>
-            </div>
-          </div>
-
-          {filteredRestaurants.length === 0 ? (
-            <div className="p-10 text-center text-sm text-zinc-500">
-              No restaurants match your current filters.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-zinc-200 bg-[#FAF8F5] text-xs uppercase text-zinc-500">
-                  <tr>
-                    <th className="px-5 py-3">Restaurant</th>
-                    <th className="px-5 py-3">Owner &amp; Contact</th>
-                    <th className="px-5 py-3">Plan Tier</th>
-                    <th className="px-5 py-3">Staff</th>
-                    <th className="px-5 py-3">Status</th>
-                    <th className="px-5 py-3 text-right">Kill-Switch</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-100">
-                  {filteredRestaurants.map((row) => (
-                    <tr key={row.id} className="hover:bg-[#FAF8F5]/70">
-                      <td className="px-5 py-3.5">
-                        <p className="font-bold text-zinc-900">{row.name}</p>
-                        <p className="font-mono text-xs text-zinc-500">
-                          /{row.slug}
-                        </p>
-                      </td>
-                      <td className="px-5 py-3.5 text-xs text-zinc-600">
-                        <p className="font-semibold text-zinc-800">
-                          {row.ownerName}
-                        </p>
-                        <p>{row.ownerEmail}</p>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <select
-                          aria-label={`Plan for ${row.name}`}
-                          disabled={busyId === row.id}
-                          value={row.subscriptionPlan}
-                          onChange={(e) =>
-                            updateRestaurant(row.id, {
-                              subscriptionPlan: e.target.value as
-                                | "TRIAL"
-                                | "BASIC"
-                                | "PRO",
-                            })
-                          }
-                          className="rounded-xl border border-zinc-200 bg-white px-2.5 py-1 text-xs font-semibold text-zinc-700"
-                        >
-                          <option value="TRIAL">TRIAL</option>
-                          <option value="BASIC">BASIC</option>
-                          <option value="PRO">PRO</option>
-                        </select>
-                      </td>
-                      <td className="px-5 py-3.5 font-mono text-xs tabular-nums text-zinc-600">
-                        {row.staffCount}
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <StatusBadge status={row.subscriptionStatus} />
-                      </td>
-                      <td className="px-5 py-3.5 text-right">
-                        <div className="inline-flex flex-wrap items-center justify-end gap-2">
-                          {row.subscriptionStatus === "ACTIVE" && (
-                            <button
-                              type="button"
-                              disabled={supportBusyId === row.id}
-                              onClick={() => enterSupportView(row.id)}
-                              className="inline-flex items-center gap-1 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-semibold text-zinc-800 transition hover:border-orange-300 hover:bg-[#FFF7ED] hover:text-[#C2410C] disabled:opacity-50"
-                            >
-                              {supportBusyId === row.id ? (
-                                <ButtonSpinner className="h-3.5 w-3.5" />
-                              ) : (
-                                <Eye className="h-3.5 w-3.5" />
-                              )}
-                              Support View
-                            </button>
-                          )}
-
-                          {row.subscriptionStatus === "ACTIVE" ? (
-                            <button
-                              type="button"
-                              disabled={busyId === row.id}
-                              onClick={() =>
-                                updateRestaurant(row.id, {
-                                  subscriptionStatus: "SUSPENDED",
-                                })
-                              }
-                              className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 disabled:opacity-50"
-                            >
-                              <PauseCircle className="h-3.5 w-3.5" />
-                              Suspend
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={busyId === row.id}
-                              onClick={() =>
-                                updateRestaurant(row.id, {
-                                  subscriptionStatus: "ACTIVE",
-                                })
-                              }
-                              className="inline-flex items-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition hover:bg-emerald-100 disabled:opacity-50"
-                            >
-                              <PlayCircle className="h-3.5 w-3.5" />
-                              Activate
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-
-        {/* Audited Platform Activity Logs */}
-        <section className="surface-card rounded-3xl p-6">
-          <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-            <div className="flex items-center gap-2">
-              <History className="h-4 w-4 text-zinc-700" />
-              <h2 className="font-display text-base font-bold tracking-[-0.015em] text-zinc-900">
-                Audited Support &amp; Platform Activity Logs
-              </h2>
-            </div>
-            <span className="font-mono text-xs tabular-nums text-zinc-400">
-              Latest {auditLogs.length} events
-            </span>
-          </div>
-
-          {auditLogs.length === 0 ? (
-            <p className="py-6 text-center text-xs text-zinc-500">
-              No audit logs recorded yet.
-            </p>
-          ) : (
-            <div className="mt-3 divide-y divide-zinc-100">
-              {auditLogs.map((log) => (
-                <div
-                  key={log.id}
-                  className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-xs"
+                <select
+                  aria-label={words.plan}
+                  value={plan}
+                  onChange={(event) => {
+                    setPlan(event.target.value as Plan | "ALL");
+                    setLimit(PAGE_SIZE);
+                  }}
+                  className="ui-input flex-[1_1_9rem] sm:max-w-44"
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-bold ${
-                        log.action.startsWith("SUPPORT_VIEW")
-                          ? "bg-amber-100 text-amber-800"
-                          : "bg-zinc-100 text-zinc-700"
-                      }`}
-                    >
-                      {log.action}
-                    </span>
-                    <span className="font-semibold text-zinc-900">
-                      {log.actorName}
-                    </span>
-                    {log.targetRestaurantName && (
-                      <span className="text-zinc-500">
-                        → {log.targetRestaurantName}
-                      </span>
-                    )}
-                  </div>
-                  <span className="font-mono text-[11px] text-zinc-400">
-                    {new Date(log.createdAt).toLocaleString()}
-                  </span>
+                  <option value="ALL">{words.allPlans}</option>
+                  {PLAN_IDS.map((id) => (
+                    <option key={id} value={id}>
+                      {words.plans[id]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <Choices
+              label={words.all}
+              className="mt-3"
+              value={status}
+              onChange={(id) => {
+                setStatus(id);
+                setLimit(PAGE_SIZE);
+              }}
+              options={(["ALL", ...STATUSES] as const)
+                .map((id) => ({
+                  id,
+                  count: restaurants.filter(
+                    (row) => id === "ALL" || row.subscriptionStatus === id,
+                  ).length,
+                }))
+                .filter(({ id, count }) => count > 0 || id === status)
+                .map(({ id, count }) => ({
+                  id,
+                  label: `${id === "ALL" ? words.everything : words.status[id]} (${count})`,
+                }))}
+            />
+
+            {shown.length === 0 ? (
+              <p className="mt-5">{t.noMatch}</p>
+            ) : (
+              <ul className="mt-4 overflow-hidden rounded-[14px] border border-(--border-subtle) bg-(--surface)">
+                {shown.slice(0, limit).map((row) => (
+                  <li
+                    key={row.id}
+                    className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border-t border-(--border-subtle) p-4 leading-snug first:border-0"
+                  >
+                    <div className="min-w-0 flex-[1_1_16rem]">
+                      <p className="wrap-anywhere">{row.name}</p>
+                      <p className="type-small wrap-anywhere text-(--text-muted)">
+                        <StatusText row={row} />, {row.ownerName}
+                        {row.isDemo && `, ${words.demo.tag}`}
+                      </p>
+                      <p className="type-small text-(--text-muted)">
+                        {words.plans[row.subscriptionPlan]}, {words.tables(row.maxTables)},{" "}
+                        {words.staff(row.staffCount)}
+                        {row.subscriptionStatus !== "PENDING_APPROVAL" &&
+                          `, ${row.planEndsAt ? words.ends(formatDay(row.planEndsAt, lang)) : words.noEnd}`}
+                      </p>
+                    </div>
+                    <div className="flex flex-1 gap-2 *:flex-1 sm:flex-none sm:*:flex-none">
+                      {row.subscriptionStatus === "ACTIVE" && (
+                        <BusyButton
+                          busy={busy.includes(row.id)}
+                          onClick={() => whileBusy(row.id, () => openAdmin(row))}
+                          className="px-3!"
+                        >
+                          {words.openAs}
+                          <span className="sr-only">, {row.name}</span>
+                        </BusyButton>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setOpen({ sheet: "manage", id: row.id })}
+                        className="ui-button px-3!"
+                      >
+                        {words.manage}
+                        <span className="sr-only">, {row.name}</span>
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {shown.length > limit && (
+              <button
+                type="button"
+                onClick={() => setLimit(limit + PAGE_SIZE)}
+                className="ui-button mt-3 w-full"
+              >
+                {words.showMore(Math.min(PAGE_SIZE, shown.length - limit))}
+              </button>
+            )}
+            <p className="type-small mt-2 text-(--text-muted)">{words.openNote}</p>
+          </>
+        )}
+      </section>
+
+      <Panel title={words.history} className="mt-6">
+        {auditLogs.length === 0 ? (
+          <p className="text-(--text-muted)">{words.noHistory}</p>
+        ) : (
+          <ul>
+            {auditLogs.map((log) => (
+              <li
+                key={log.id}
+                className="flex flex-wrap justify-between gap-x-6 gap-y-1 border-t border-(--border-subtle) py-3 leading-snug first:border-0"
+              >
+                <div className="min-w-0 flex-[1_1_16rem]">
+                  <p>{log.targetRestaurantName ?? words.removed}</p>
+                  <p className="type-small wrap-anywhere text-(--text-muted)">
+                    {describeLog(log, words)}
+                  </p>
                 </div>
-              ))}
-            </div>
-          )}
-        </section>
-      </main>
-    </div>
+                <p className="type-small tabular-nums text-(--text-muted) sm:text-right">
+                  {when(log.createdAt)}, {words.by(log.actorName)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
+
+      {review && (
+        <ConfirmSheet
+          title={
+            review.found
+              ? words.receivedTitle(formatTaka(review.payment.amount))
+              : words.notReceivedTitle(review.payment.trxId)
+          }
+          yes={review.found ? words.received : words.notReceived}
+          danger={!review.found}
+          onClose={() => setReview(null)}
+          onYes={() => answer(review)}
+        >
+          <p>
+            {review.found
+              ? words.receivedText(
+                  review.payment.restaurantName,
+                  words.plans[review.payment.plan],
+                )
+              : words.notReceivedText(review.payment.restaurantName)}
+          </p>
+          <p className="wrap-anywhere">TrxID {review.payment.trxId}</p>
+        </ConfirmSheet>
+      )}
+      {open?.sheet === "manage" && current && (
+        <ManageSheet
+          row={current}
+          onClose={() => setOpen(null)}
+          onSave={(body) => change(current, body, words.saved(current.name))}
+          onTurnOn={() => approve(current)}
+          onSuspend={() => setOpen({ sheet: "suspend", id: current.id })}
+        />
+      )}
+      {open?.sheet === "decline" && current && (
+        <ConfirmSheet
+          title={words.declineTitle(current.name)}
+          yes={words.decline}
+          onClose={() => setOpen(null)}
+          onYes={() =>
+            change(current, { subscriptionStatus: "REJECTED" }, words.declined(current.name))
+          }
+        >
+          <p>{words.declineText}</p>
+        </ConfirmSheet>
+      )}
+      {open?.sheet === "suspend" && current && (
+        <ConfirmSheet
+          title={words.suspendTitle(current.name)}
+          yes={words.suspend}
+          onClose={() => setOpen({ sheet: "manage", id: current.id })}
+          onYes={() =>
+            change(current, { subscriptionStatus: "SUSPENDED" }, words.suspended(current.name))
+          }
+        >
+          <p>{words.suspendText}</p>
+        </ConfirmSheet>
+      )}
+    </>
+  );
+}
+
+function StatusText({ row }: { row: Row }) {
+  const status = row.subscriptionStatus;
+  const words = SUPER_COPY[useAdmin().lang];
+  return (
+    <span
+      className={cn(
+        "font-semibold",
+        status === "ACTIVE" && "text-(--accent-text)",
+        status === "PENDING_APPROVAL" && "text-(--warn-text)",
+        status === "SUSPENDED" && "text-(--danger-text)",
+      )}
+    >
+      {row.planOver ? words.planEnded : words.status[status]}
+    </span>
+  );
+}
+
+/** Who to call or write before deciding. */
+function Contact({ row }: { row: Row }) {
+  const { lang } = useAdmin();
+  const words = SUPER_COPY[lang];
+  const link =
+    "inline-flex min-h-11 items-center text-(--accent-text) underline underline-offset-4 wrap-anywhere";
+  const lines: [string, ReactNode][] = [
+    [
+      words.owner,
+      <>
+        {row.ownerName}
+        <br />
+        <a href={`mailto:${row.ownerEmail}`} className={link}>
+          {row.ownerEmail}
+        </a>
+      </>,
+    ],
+    [
+      words.phone,
+      <a key="phone" href={`tel:${row.phone}`} className={link}>
+        {row.phone}
+      </a>,
+    ],
+    [words.address, row.address],
+    [words.code, row.slug],
+    [words.since, formatDay(row.createdAt, lang)],
+    ...(row.subscriptionStatus === "PENDING_APPROVAL"
+      ? ([[words.chosen, words.plans[row.subscriptionPlan]]] as [string, ReactNode][])
+      : []),
+  ];
+  return <Details lines={lines} />;
+}
+
+function Details({ lines }: { lines: [string, ReactNode][] }) {
+  return (
+    <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1">
+      {lines.map(([label, value]) => (
+        <div key={label} className="contents">
+          <dt className="type-small max-w-28 text-(--text-muted)">{label}</dt>
+          <dd className="min-w-0 wrap-anywhere">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function ManageSheet({
+  row,
+  onClose,
+  onSave,
+  onTurnOn,
+  onSuspend,
+}: {
+  row: Row;
+  onClose: () => void;
+  onSave: (body: Change) => Promise<string | null>;
+  onTurnOn: () => Promise<string | null>;
+  onSuspend: () => void;
+}) {
+  const { lang, t } = useAdmin();
+  const words = SUPER_COPY[lang];
+  const [plan, setPlan] = useState(row.subscriptionPlan);
+  const [tables, setTables] = useState(String(row.maxTables));
+  const savedDay = endToDay(row.planEndsAt);
+  const [endDay, setEndDay] = useState(savedDay);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <FormSheet
+      title={row.name}
+      submitLabel={t.save}
+      dirty={
+        plan !== row.subscriptionPlan ||
+        tables !== String(row.maxTables) ||
+        endDay !== savedDay
+      }
+      onClose={onClose}
+      onSubmit={() =>
+        onSave({
+          subscriptionPlan: plan,
+          maxTables: Number(tables),
+          ...(endDay !== savedDay && {
+            planEndsAt: endDay ? dayToEnd(endDay) : null,
+          }),
+        })
+      }
+    >
+      <div>
+        <StatusText row={row} />
+        <Contact row={row} />
+      </div>
+      <Choices
+        showLabel
+        label={words.plan}
+        value={plan}
+        onChange={setPlan}
+        options={PLAN_IDS.map((id) => ({ id, label: words.plans[id] }))}
+      />
+      <Field label={words.tableLimit} hint={words.tableLimitHint}>
+        <input
+          required
+          type="number"
+          inputMode="numeric"
+          min={1}
+          max={500}
+          value={tables}
+          onChange={(event) => setTables(event.target.value)}
+          className="ui-input max-w-40 tabular-nums"
+        />
+      </Field>
+      {row.subscriptionStatus !== "PENDING_APPROVAL" && (
+        <Field label={words.endDate} hint={words.endDateHint}>
+          <input
+            type="date"
+            value={endDay}
+            onChange={(event) => setEndDay(event.target.value)}
+            className="ui-input max-w-56 tabular-nums"
+          />
+        </Field>
+      )}
+      <div className="border-t border-(--border-subtle) pt-5">
+        {error && (
+          <Notice tone="danger" className="mb-3">
+            {error}
+          </Notice>
+        )}
+        {row.subscriptionStatus === "ACTIVE" || row.planOver ? (
+          <button
+            type="button"
+            onClick={onSuspend}
+            className="ui-button w-full text-(--danger-text)!"
+          >
+            {words.suspend}
+          </button>
+        ) : (
+          <BusyButton
+            busy={busy}
+            className="w-full"
+            onClick={async () => {
+              setBusy(true);
+              const failed = await onTurnOn();
+              if (!failed) return;
+              setError(failed);
+              setBusy(false);
+            }}
+          >
+            {row.subscriptionStatus === "SUSPENDED" ? words.turnOn : words.approve}
+          </BusyButton>
+        )}
+      </div>
+    </FormSheet>
   );
 }

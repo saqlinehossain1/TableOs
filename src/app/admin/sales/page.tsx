@@ -10,7 +10,7 @@ import { decryptText } from "@/lib/crypto";
 import { getRestaurantSalesReport } from "@/lib/sales-analytics";
 
 export const metadata: Metadata = {
-  title: "Sales & Z-Report",
+  title: "Sales",
 };
 
 export const dynamic = "force-dynamic";
@@ -59,14 +59,8 @@ export default async function AdminSalesPage() {
 
   return (
     <SalesDashboard
-      userName={session.staff.name}
       restaurant={restaurantInfo}
       initialReport={initialReport}
-      supportSession={
-        session.supportSession
-          ? { impersonatorName: session.supportSession.impersonatorName }
-          : undefined
-      }
     />
   );
 }

@@ -1,8 +1,14 @@
 import { z } from "zod";
+import { fitsBcrypt, MIN_PASSWORD } from "./password-rules";
+import { TAKEN_METHODS, UNPAID_REASONS } from "./unpaid";
 
 const SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const PIN_REGEX = /^\d{4}$/;
 const HEX_COLOR_REGEX = /^#[0-9A-Fa-f]{6}$/;
+
+/** An update without any field makes a query that the database refuses. */
+const changesSomething = (fields: object) => Object.keys(fields).length > 0;
+const NOTHING_TO_CHANGE = "Nothing to change.";
 
 export function slugifyRestaurantName(input: string): string {
   return input
@@ -32,21 +38,48 @@ export const registerRestaurantSchema = z.object({
     .string()
     .min(8, "Password must be at least 8 characters")
     .max(128),
+  plan: z.enum(["TRIAL", "BASIC", "PRO"]).default("TRIAL"),
 });
+
+export const planPaymentSchema = z.object({
+  plan: z.enum(["BASIC", "PRO"]),
+  method: z.enum(["BKASH", "NAGAD"]),
+  trxId: z
+    .string()
+    .transform((value) => value.replace(/\s/g, "").toUpperCase())
+    .pipe(z.string().regex(/^[A-Z0-9]{6,20}$/)),
+  senderPhone: z
+    .string()
+    .transform((value) => value.replace(/[\s-]/g, "").replace(/^\+?88(?=01)/, ""))
+    .pipe(z.string().regex(/^01\d{9}$/)),
+});
+
+export const reviewPaymentSchema = z.object({ found: z.boolean() });
 
 export const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email("Valid email is required"),
   password: z.string().min(1, "Password is required"),
 });
 
+/** The email, the password or both. Neither changes without the current password. */
+export const changeCredentialsSchema = z
+  .object({
+    currentPassword: z.string().min(1).max(128),
+    email: z.string().trim().toLowerCase().email().max(200).optional(),
+    newPassword: z.string().min(MIN_PASSWORD).max(128).refine(fitsBcrypt).optional(),
+  })
+  .refine((data) => data.email || data.newPassword, NOTHING_TO_CHANGE);
+
 export const staffPinLoginSchema = z.object({
-  restaurantSlug: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .min(3, "Restaurant code is required")
-    .regex(SLUG_REGEX, "Invalid restaurant code format"),
   pin: z.string().trim().regex(PIN_REGEX, "PIN must be exactly 4 digits"),
+});
+
+export const linkDeviceSchema = z.object({
+  code: z.string().trim().min(20).max(100),
+});
+
+export const createDeviceLinkSchema = z.object({
+  staffId: z.string().uuid().nullable(),
 });
 
 export const createStaffSchema = z.object({
@@ -58,7 +91,7 @@ export const createStaffSchema = z.object({
 export const updateStaffSchema = z.object({
   isActive: z.boolean().optional(),
   pin: z.string().trim().regex(PIN_REGEX, "PIN must be exactly 4 digits").optional(),
-});
+}).refine(changesSomething, NOTHING_TO_CHANGE);
 
 export const superAdminRestaurantUpdateSchema = z.object({
   subscriptionStatus: z
@@ -66,6 +99,7 @@ export const superAdminRestaurantUpdateSchema = z.object({
     .optional(),
   subscriptionPlan: z.enum(["TRIAL", "BASIC", "PRO"]).optional(),
   maxTables: z.number().int().min(1).max(500).optional(),
+  planEndsAt: z.string().datetime().nullable().optional(),
 });
 
 export const updateRestaurantProfileSchema = z.object({
@@ -142,7 +176,7 @@ export const updateCategorySchema = z.object({
   name: z.string().trim().min(2).max(50).optional(),
   sortOrder: z.number().int().min(0).max(1000).optional(),
   isActive: z.boolean().optional(),
-});
+}).refine(changesSomething, NOTHING_TO_CHANGE);
 
 export const menuVariantInputSchema = z.object({
   name: z.string().trim().min(1, "Variant name is required").max(40),
@@ -205,6 +239,8 @@ export const guestOrderItemSchema = z.object({
 });
 
 export const placeGuestOrderSchema = z.object({
+  /** Same id, same order: the phone may send it again after a lost answer. */
+  requestId: z.string().uuid().optional(),
   slug: z.string().trim().min(2).max(60),
   qrToken: z.string().trim().min(6).max(80),
   sessionToken: z.string().trim().min(6).max(100),
@@ -249,6 +285,16 @@ export const guestPaymentRequestSchema = z.object({
 export const staffPaymentActionSchema = z.object({
   status: z.enum(["PAID", "CANCELLED"]),
   closeSession: z.boolean().optional().default(false),
+  unpaidReason: z.enum(UNPAID_REASONS).optional(),
+});
+
+export const closeSessionSchema = z.object({
+  unpaidReason: z.enum(UNPAID_REASONS).optional(),
+});
+
+/** Money a guest gave the waiter without asking for the bill on the phone. */
+export const takePaymentSchema = z.object({
+  method: z.enum(TAKEN_METHODS),
 });
 
 export const guestReviewSchema = z.object({

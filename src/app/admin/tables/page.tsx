@@ -10,7 +10,7 @@ import { decryptText } from "@/lib/crypto";
 import { normalizeFloorLayout } from "@/lib/floor-layout";
 
 export const metadata: Metadata = {
-  title: "Tables & QR",
+  title: "Tables",
 };
 
 export const dynamic = "force-dynamic";
@@ -77,15 +77,9 @@ export default async function AdminTablesPage() {
 
   return (
     <TableManager
-      userName={session.staff.name}
       restaurant={restaurantInfo}
       initialTables={tableDTOs}
       initialFloorLayout={normalizeFloorLayout(restaurant.floorLayout)}
-      supportSession={
-        session.supportSession
-          ? { impersonatorName: session.supportSession.impersonatorName }
-          : undefined
-      }
     />
   );
 }

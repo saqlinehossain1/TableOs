@@ -1,27 +1,55 @@
-import { and, eq, inArray, ne } from "drizzle-orm";
+import { and, eq, getTableColumns, inArray, ne } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   orders,
+  payments,
   restaurants,
   restaurantTables,
   tableSessions,
+  unpaidClosings,
   waiterCalls,
 } from "@/db/schema";
+import { calculateSessionBill } from "./guest-experience";
+import { logoPhotoUrl } from "./photos";
+import { effectiveStatus } from "./plans";
 import { generateSessionToken } from "./tokens";
+import type { UnpaidReason } from "./unpaid";
+import { hasNul, isUuid } from "./utils";
 
+/** Less than one taka left on a bill is loose change and not a debt. */
+const SMALLEST_DEBT = 1;
+
+/** Guest pages ask often, so the logo travels as an address and not as a file. */
+const guestRestaurant = {
+  ...getTableColumns(restaurants),
+  logoUrl: logoPhotoUrl,
+};
+
+export const SESSION_ENDED =
+  "This dining session has ended. Scan the table QR to start a new session.";
+
+/**
+ * The printed QR code opens the plain table address. Once the menu is open, the
+ * page adds its own session id to that address, so a refresh arrives with
+ * `visitId` and a new scan arrives without it. Only a scan may start a session.
+ */
 export async function resolveOrCreateTableSession(
   slug: string,
   qrToken: string,
+  visitId?: string,
 ) {
+  if (hasNul(slug, qrToken)) {
+    return { status: "RESTAURANT_UNAVAILABLE" as const };
+  }
   const db = getDb();
 
   const [restaurant] = await db
-    .select()
+    .select(guestRestaurant)
     .from(restaurants)
     .where(eq(restaurants.slug, slug))
     .limit(1);
 
-  if (!restaurant || restaurant.subscriptionStatus !== "ACTIVE") {
+  if (!restaurant || effectiveStatus(restaurant) !== "ACTIVE") {
     return { status: "RESTAURANT_UNAVAILABLE" as const };
   }
 
@@ -39,6 +67,29 @@ export async function resolveOrCreateTableSession(
 
   if (!table) {
     return { status: "INVALID_QR" as const };
+  }
+
+  if (visitId && isUuid(visitId)) {
+    const [visit] = await db
+      .select()
+      .from(tableSessions)
+      .where(
+        and(
+          eq(tableSessions.id, visitId),
+          eq(tableSessions.tableId, table.id),
+        ),
+      )
+      .limit(1);
+
+    if (visit) {
+      return {
+        status: "OK" as const,
+        restaurant,
+        table,
+        session: visit,
+        resumed: true,
+      };
+    }
   }
 
   const [existingSession] = await db
@@ -115,12 +166,12 @@ export async function verifyActiveGuestSession(
   const db = getDb();
 
   const [restaurant] = await db
-    .select()
+    .select(guestRestaurant)
     .from(restaurants)
     .where(eq(restaurants.slug, slug))
     .limit(1);
 
-  if (!restaurant || restaurant.subscriptionStatus !== "ACTIVE") {
+  if (!restaurant || effectiveStatus(restaurant) !== "ACTIVE") {
     return { error: "Restaurant is unavailable.", status: 403 as const };
   }
 
@@ -158,7 +209,7 @@ export async function verifyActiveGuestSession(
 
   if (session.status === "CLOSED") {
     return {
-      error: "This dining session has ended. Scan the table QR to start a new session.",
+      error: SESSION_ENDED,
       status: 409 as const,
       sessionClosed: true,
     };
@@ -167,11 +218,80 @@ export async function verifyActiveGuestSession(
   return { restaurant, table, session };
 }
 
-type DbTransaction = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+export type DbTransaction = Parameters<Parameters<ReturnType<typeof getDb>["transaction"]>[0]>[0];
+
+/**
+ * Holds one table visit until the transaction ends. Everything that changes its
+ * orders or money takes this first, so two people cannot act on the same bill
+ * at once. Without it both would read the bill before either had changed it.
+ */
+export async function lockTableSession(
+  tx: DbTransaction,
+  sessionId: string,
+  restaurantId: string,
+) {
+  const [session] = await tx
+    .select()
+    .from(tableSessions)
+    .where(
+      and(
+        eq(tableSessions.id, sessionId),
+        eq(tableSessions.restaurantId, restaurantId),
+      ),
+    )
+    .for("no key update");
+  return session;
+}
+
+/** Reads the bill as it is now. Take the lock above first. */
+export async function readSessionBill(tx: DbTransaction, sessionId: string) {
+  const sessionOrders = await tx
+    .select()
+    .from(orders)
+    .where(eq(orders.tableSessionId, sessionId));
+  const sessionPayments = await tx
+    .select()
+    .from(payments)
+    .where(eq(payments.tableSessionId, sessionId));
+  return calculateSessionBill(sessionOrders, sessionPayments);
+}
+
+/** The guest has paid, so nobody has to bring the bill any more. */
+export async function resolveBillCalls(
+  tx: DbTransaction,
+  params: { sessionId: string; staffId: string; now: Date },
+) {
+  await tx
+    .update(waiterCalls)
+    .set({
+      status: "RESOLVED",
+      resolvedByStaffId: params.staffId,
+      resolvedAt: params.now,
+    })
+    .where(
+      and(
+        eq(waiterCalls.tableSessionId, params.sessionId),
+        eq(waiterCalls.callType, "BILL"),
+        ne(waiterCalls.status, "RESOLVED"),
+      ),
+    );
+}
+
+/** Thrown to undo everything when the money of a table is not settled yet. */
+export class OpenBillError extends Error {
+  constructor(
+    message: string,
+    readonly amounts: { unpaid: number } | { refundDue: number },
+  ) {
+    super(message);
+  }
+}
 
 /**
  * Closes a table dining session and reconciles any leftover open state so
  * closed sessions never leave dead waiter calls or zombie KDS tickets behind.
+ * What the guest still owed is kept for the owner, with who closed it and why.
+ * The caller holds the session lock.
  */
 export async function closeTableSessionInTx(
   tx: DbTransaction,
@@ -179,6 +299,7 @@ export async function closeTableSessionInTx(
     sessionId: string;
     restaurantId: string;
     staffId: string;
+    unpaidReason?: UnpaidReason;
     now?: Date;
   },
 ) {
@@ -240,6 +361,44 @@ export async function closeTableSessionInTx(
         ]),
       ),
     );
+
+  // A payment nobody confirmed can no longer be confirmed once the table closes.
+  await tx
+    .update(payments)
+    .set({ status: "CANCELLED", confirmedByStaffId: params.staffId })
+    .where(
+      and(
+        eq(payments.tableSessionId, params.sessionId),
+        eq(payments.status, "REQUESTED"),
+      ),
+    );
+
+  const { remainingDue, refundDue } = await readSessionBill(tx, params.sessionId);
+  // Closing cancels unfinished food. If it was paid for, the guest would lose
+  // both the food and the money.
+  if (refundDue > 0) {
+    throw new OpenBillError(
+      "The guest paid for more than was served. Finish the food or give the money back first.",
+      { refundDue },
+    );
+  }
+  if (remainingDue >= SMALLEST_DEBT) {
+    if (!params.unpaidReason) {
+      throw new OpenBillError(
+        "Part of the bill is not paid. Choose a reason to close the table.",
+        { unpaid: remainingDue },
+      );
+    }
+    await tx.insert(unpaidClosings).values({
+      restaurantId: params.restaurantId,
+      tableId: closedSession.tableId,
+      tableSessionId: closedSession.id,
+      staffId: params.staffId,
+      amount: remainingDue.toFixed(2),
+      reason: params.unpaidReason,
+      createdAt: now,
+    });
+  }
 
   return closedSession;
 }

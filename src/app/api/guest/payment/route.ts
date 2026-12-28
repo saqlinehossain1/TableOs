@@ -1,10 +1,16 @@
-import { and, desc, eq, ne } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
-import { orders, payments, tableSessions, waiterCalls } from "@/db/schema";
-import { calculateSessionBill } from "@/lib/guest-experience";
+import { payments, tableSessions, waiterCalls } from "@/db/schema";
+import { formatTaka } from "@/lib/money";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { verifyActiveGuestSession } from "@/lib/table-session";
+import { readJson } from "@/lib/read-json";
+import {
+  lockTableSession,
+  readSessionBill,
+  SESSION_ENDED,
+  verifyActiveGuestSession,
+} from "@/lib/table-session";
 import { getClientIp } from "@/lib/utils";
 import { guestPaymentRequestSchema } from "@/lib/validation";
 
@@ -18,7 +24,7 @@ const METHOD_LABELS: Record<string, string> = {
 export async function POST(request: Request) {
   let body: unknown;
   try {
-    body = await request.json();
+    body = await readJson(request);
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
@@ -66,29 +72,16 @@ export async function POST(request: Request) {
   const restaurantId = verified.restaurant.id;
 
   const result = await db.transaction(async (tx) => {
-    const [sessionOrders, sessionPayments] = await Promise.all([
-      tx
-        .select()
-        .from(orders)
-        .where(
-          and(
-            eq(orders.tableSessionId, verified.session.id),
-            eq(orders.restaurantId, restaurantId),
-          ),
-        ),
-      tx
-        .select()
-        .from(payments)
-        .where(
-          and(
-            eq(payments.tableSessionId, verified.session.id),
-            eq(payments.restaurantId, restaurantId),
-          ),
-        )
-        .orderBy(desc(payments.createdAt)),
-    ]);
+    const session = await lockTableSession(tx, verified.session.id, restaurantId);
+    if (!session || session.status === "CLOSED") {
+      return {
+        error: SESSION_ENDED,
+        status: 409 as const,
+        sessionClosed: true,
+      };
+    }
 
-    const bill = calculateSessionBill(sessionOrders, sessionPayments);
+    const bill = await readSessionBill(tx, session.id);
     if (bill.activeOrderCount === 0 || bill.totalAmount <= 0) {
       return {
         error: "Place an order before requesting a bill or payment.",
@@ -103,7 +96,7 @@ export async function POST(request: Request) {
       };
     }
 
-    if (bill.availableToRequest <= 0.01) {
+    if (bill.availableToRequest <= 0) {
       return {
         error:
           "All remaining balance has already been requested for waiter confirmation.",
@@ -111,13 +104,15 @@ export async function POST(request: Request) {
       };
     }
 
+    // The last part of a bill can be smaller than one taka.
+    const smallest = Math.min(1, bill.availableToRequest);
     const chargeAmount = data.amountOverride
       ? Math.round(data.amountOverride * 100) / 100
       : bill.availableToRequest;
 
-    if (chargeAmount < 1 || chargeAmount > bill.availableToRequest + 0.01) {
+    if (chargeAmount < smallest || chargeAmount > bill.availableToRequest) {
       return {
-        error: `Split payment amount must be between ৳1 and ৳${bill.availableToRequest.toFixed(0)}.`,
+        error: `Split payment amount must be between ${formatTaka(smallest)} and ${formatTaka(bill.availableToRequest)}.`,
         status: 400 as const,
       };
     }
@@ -153,12 +148,7 @@ export async function POST(request: Request) {
     await tx
       .update(tableSessions)
       .set({ status: "PAYMENT_REQUESTED" })
-      .where(
-        and(
-          eq(tableSessions.id, verified.session.id),
-          ne(tableSessions.status, "CLOSED"),
-        ),
-      );
+      .where(eq(tableSessions.id, session.id));
 
     const refSuffix = combinedRef ? ` · ${combinedRef}` : "";
     await tx.insert(waiterCalls).values({
@@ -167,14 +157,15 @@ export async function POST(request: Request) {
       tableSessionId: verified.session.id,
       callType: "BILL",
       status: "OPEN",
-      note: `${METHOD_LABELS[data.method] || data.method} · ৳${chargeAmount.toFixed(0)}${refSuffix}`,
+      note: `${METHOD_LABELS[data.method] || data.method} · ${formatTaka(chargeAmount)}${refSuffix}`,
     });
 
     return { payment: createdPayment, bill };
   });
 
   if ("error" in result) {
-    return NextResponse.json({ error: result.error }, { status: result.status });
+    const { status, ...body } = result;
+    return NextResponse.json(body, { status });
   }
 
   return NextResponse.json(

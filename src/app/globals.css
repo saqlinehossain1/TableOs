@@ -13,9 +13,22 @@
   --accent-contrast: #264b39;
   --accent-text: #2f5d46;
   --border-subtle: #e1ded4;
-  --font-display: "Fraunces Variable", "Fraunces", ui-serif, Georgia, serif;
-  --font-sans: var(--font-dm-sans), var(--font-noto-bengali), system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", var(--font-noto-bengali), ui-monospace, SFMono-Regular, monospace;
+  --border-control: #7f857d;
+  --warn-bg: #f5e8cd;
+  --warn-text: #74450a;
+  --danger-bg: #f6e0db;
+  --danger-text: #93291d;
+  --photo-ink: #f6f5f1;
+  --photo-shade: 14 20 16;
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  /* Shared type. The landing page adds one larger size of its own. */
+  --font-title: var(--font-tiro), ui-serif, Georgia, serif;
+  --font-text: var(--font-hind), system-ui, sans-serif;
+  --type-title: 2rem;
+  --type-body: 1.125rem;
+  --type-small: 0.875rem;
+  --font-display: var(--font-title);
+  --font-sans: var(--font-text);
 }
 
 .dark {
@@ -29,12 +42,16 @@
   --accent-contrast: #2f5d46;
   --accent-text: #78b997;
   --border-subtle: #2b322d;
+  --border-control: #707b73;
+  --warn-bg: #38290f;
+  --warn-text: #efc67c;
+  --danger-bg: #3e1e19;
+  --danger-text: #f4aa9e;
 }
 
 @theme inline {
   --font-display: var(--font-display);
   --font-sans: var(--font-sans);
-  --font-mono: var(--font-mono);
 }
 
 body {
@@ -45,10 +62,6 @@ body {
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-}
-
-.font-display {
-  font-family: var(--font-display);
 }
 
 h1 {
@@ -66,38 +79,6 @@ h3 {
   letter-spacing: -0.015em;
 }
 
-/* Loamwell-inspired Scroll Reveal, Lift Button, and Sticky Bar */
-.reveal {
-  opacity: 0;
-  transform: translateY(28px);
-  transition:
-    opacity 280ms ease-out,
-    transform 280ms ease-out;
-}
-
-.reveal.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-}
-
-.btn-lift {
-  transition:
-    transform 150ms ease-out,
-    box-shadow 150ms ease-out,
-    background-color 150ms ease-out;
-}
-
-.btn-lift:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow:
-    0 2px 4px rgba(28, 33, 30, 0.06),
-    0 14px 34px rgba(28, 33, 30, 0.14);
-}
-
-.btn-lift:active:not(:disabled) {
-  transform: translateY(0) scale(0.985);
-}
-
 .sticky-conversion-bar {
   transform: translateY(115%);
   transition: transform 280ms ease-out;
@@ -105,12 +86,6 @@ h3 {
 
 .sticky-conversion-bar.is-shown {
   transform: translateY(0);
-}
-
-code,
-pre,
-.font-mono {
-  font-family: var(--font-mono);
 }
 
 .tabular-nums {
@@ -126,162 +101,6 @@ pre,
   scrollbar-width: none;
 }
 
-/* Tactile SaaS Depth & Layered Surfaces (Loamwell Warm Linen System) */
-.surface-card {
-  background: var(--surface);
-  border: 1px solid var(--border-subtle);
-  box-shadow:
-    0 1px 2px rgba(28, 33, 30, 0.04),
-    0 10px 28px rgba(28, 33, 30, 0.07);
-}
-
-/* Unlayered on purpose: a rule inside @layer utilities loses to .surface-card. */
-.dark .surface-card {
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.35),
-    0 12px 30px rgba(0, 0, 0, 0.45);
-}
-
-.surface-card-hover {
-  transition:
-    transform 200ms cubic-bezier(0.2, 0, 0, 1),
-    box-shadow 200ms cubic-bezier(0.2, 0, 0, 1),
-    border-color 180ms ease;
-}
-
-.surface-card-hover:hover {
-  transform: translateY(-2px);
-  box-shadow:
-    0 2px 4px rgba(28, 33, 30, 0.06),
-    0 14px 34px rgba(28, 33, 30, 0.12);
-}
-
-.btn-tactile-primary {
-  position: relative;
-  overflow: hidden;
-  background: var(--restaurant-accent, var(--accent-primary));
-  color: #f6f5f1;
-  box-shadow:
-    0 1px 2px rgba(28, 33, 30, 0.08),
-    0 10px 28px rgba(28, 33, 30, 0.14),
-    inset 0 1px 0 rgba(255, 255, 255, 0.18);
-  transition:
-    transform 150ms ease-out,
-    box-shadow 150ms ease-out,
-    background-color 150ms ease-out,
-    filter 150ms ease-out;
-}
-
-.btn-tactile-primary:hover:not(:disabled) {
-  transform: translateY(-2px);
-  filter: brightness(1.04);
-  box-shadow:
-    0 2px 4px rgba(28, 33, 30, 0.1),
-    0 14px 34px rgba(28, 33, 30, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.24);
-}
-
-.btn-tactile-primary:active:not(:disabled) {
-  transform: translateY(0) scale(0.985);
-}
-
-.btn-tactile-dark {
-  background: linear-gradient(180deg, #27272a 0%, #18181b 100%);
-  color: #ffffff;
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.16),
-    0 6px 14px -6px rgba(24, 24, 27, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  transition:
-    transform 150ms cubic-bezier(0.2, 0, 0, 1),
-    box-shadow 150ms cubic-bezier(0.2, 0, 0, 1);
-}
-
-.btn-tactile-dark:hover:not(:disabled) {
-  transform: translateY(-1px);
-  box-shadow:
-    0 3px 6px rgba(0, 0, 0, 0.18),
-    0 10px 20px -6px rgba(24, 24, 27, 0.55),
-    inset 0 1px 0 rgba(255, 255, 255, 0.2);
-}
-
-.btn-tactile-dark:active:not(:disabled) {
-  transform: translateY(0) scale(0.985);
-}
-
-.btn-tactile-outline {
-  background: linear-gradient(180deg, #ffffff 0%, #faf8f5 100%);
-  border: 1px solid #e4e4e7;
-  box-shadow:
-    0 1px 2px rgba(24, 24, 27, 0.05),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  transition:
-    transform 150ms cubic-bezier(0.2, 0, 0, 1),
-    box-shadow 150ms ease,
-    border-color 150ms ease;
-}
-
-.btn-tactile-outline:hover:not(:disabled) {
-  transform: translateY(-1px);
-  border-color: #d4d4d8;
-  box-shadow:
-    0 4px 10px -4px rgba(24, 24, 27, 0.12),
-    inset 0 1px 0 #ffffff;
-}
-
-.btn-tactile-outline:active:not(:disabled) {
-  transform: translateY(0) scale(0.985);
-}
-
-.dark .btn-tactile-outline {
-  background: linear-gradient(180deg, #1f2420 0%, #171b18 100%);
-  border-color: #2f3731;
-  box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-
-.dark .btn-tactile-outline:hover:not(:disabled) {
-  border-color: #425247;
-  background: linear-gradient(180deg, #252b26 0%, #1c201d 100%);
-}
-
-/* Keyframes: Blur Slide, Modal, Shimmer, Marquee, Icon Cloud */
-@keyframes modalFadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes modalPopIn {
-  from {
-    opacity: 0;
-    filter: blur(6px);
-    transform: translateY(12px) scale(0.96);
-  }
-  to {
-    opacity: 1;
-    filter: blur(0px);
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes blurSlideUp {
-  from {
-    opacity: 0;
-    filter: blur(10px);
-    transform: translateY(18px);
-  }
-  to {
-    opacity: 1;
-    filter: blur(0px);
-    transform: translateY(0);
-  }
-}
-
 @keyframes shimmerSweep {
   0% {
     background-position: -200% 0;
@@ -291,183 +110,20 @@ pre,
   }
 }
 
-@keyframes marqueeScroll {
-  0% {
-    transform: translateX(0);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
-}
-
-@keyframes floatGentle {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
-.animate-modal-backdrop {
-  animation: modalFadeIn 180ms ease-out forwards;
-}
-
-.animate-modal-pop {
-  animation: modalPopIn 240ms cubic-bezier(0.2, 0, 0, 1) forwards;
-}
-
-.animate-blur-slide {
-  animation: blurSlideUp 580ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-
-@keyframes adminPageIn {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.animate-admin-page-in {
-  animation: adminPageIn 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
 .animate-shimmer {
-  background: linear-gradient(90deg, #ede9e2 25%, #faf8f5 50%, #ede9e2 75%);
+  background: linear-gradient(
+    90deg,
+    var(--surface-low) 25%,
+    var(--surface) 50%,
+    var(--surface-low) 75%
+  );
   background-size: 200% 100%;
   animation: shimmerSweep 1.6s infinite linear;
 }
 
-.animate-btn-sheen {
-  background: linear-gradient(
-    110deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.26) 45%,
-    rgba(255, 255, 255, 0.08) 55%,
-    transparent 80%
-  );
-  background-size: 220% 100%;
-  animation: shimmerSweep 2.8s infinite linear;
-}
-
-.animate-marquee {
-  display: flex;
-  width: max-content;
-  animation: marqueeScroll 32s linear infinite;
-}
-
-.animate-marquee:hover {
-  animation-play-state: paused;
-}
-
-.animate-float-slow {
-  animation: floatGentle 4.2s ease-in-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .animate-blur-slide,
-  .animate-marquee,
-  .animate-float-slow,
-  .animate-shimmer,
-  .animate-btn-sheen {
+  .animate-shimmer {
     animation: none !important;
-  }
-
-  .reveal,
-  .reveal.is-visible,
-  .btn-lift {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
-  }
-}
-
-/* Global Dark Mode Compatibility across all pages & modals */
-@layer utilities {
-  .dark .btn-tactile-outline {
-    color: #f2f0ea;
-  }
-
-  .dark .bg-\[\#F6F5F1\],
-  .dark .bg-\[\#FAF8F5\],
-  .dark .bg-\[\#F6F5F1\]\/90,
-  .dark .bg-\[\#FAF8F5\]\/95,
-  .dark .bg-\[\#FAF8F5\]\/85,
-  .dark .bg-\[\#FAF8F5\]\/60 {
-    background-color: var(--bg-warm);
-  }
-
-  .dark .bg-\[\#F6F5F1\]\/90,
-  .dark .bg-\[\#FAF8F5\]\/95,
-  .dark .bg-\[\#FAF8F5\]\/85 {
-    background-color: rgba(18, 21, 19, 0.88);
-  }
-
-  .dark .bg-\[\#FBFAF7\],
-  .dark .bg-\[\#FBFAF7\]\/95,
-  .dark .bg-\[\#FBFAF7\]\/85,
-  .dark .bg-white,
-  .dark .bg-white\/95,
-  .dark .bg-white\/85 {
-    background-color: var(--surface);
-  }
-
-  .dark .bg-\[\#FBFAF7\]\/95,
-  .dark .bg-white\/95,
-  .dark .bg-white\/85 {
-    background-color: rgba(26, 30, 27, 0.92);
-  }
-
-  .dark .bg-\[\#EDEBE4\],
-  .dark .bg-\[\#EDEBE4\]\/45,
-  .dark .bg-\[\#EDEBE4\]\/50,
-  .dark .bg-\[\#EDEBE4\]\/80,
-  .dark .bg-\[\#F4F1EC\] {
-    background-color: var(--surface-low);
-  }
-
-  .dark .bg-\[\#EDEBE4\]\/45,
-  .dark .bg-\[\#EDEBE4\]\/50 {
-    background-color: rgba(34, 39, 35, 0.65);
-  }
-
-  .dark .bg-\[\#E3EAE4\],
-  .dark .bg-\[\#E3EAE4\]\/60,
-  .dark .bg-\[\#E3EAE4\]\/70,
-  .dark .bg-\[\#E3EAE4\]\/45 {
-    background-color: rgba(47, 93, 70, 0.25);
-  }
-
-  .dark .text-\[\#1C211E\],
-  .dark .text-zinc-900,
-  .dark .text-zinc-800 {
-    color: var(--text-primary);
-  }
-
-  .dark .text-\[\#5F665E\],
-  .dark .text-zinc-700,
-  .dark .text-zinc-600,
-  .dark .text-zinc-500,
-  .dark .text-zinc-400 {
-    color: var(--text-muted);
-  }
-
-  .dark .text-\[\#2F5D46\] {
-    color: #78b997;
-  }
-
-  .dark .border-\[\#E1DED4\],
-  .dark .border-zinc-200,
-  .dark .border-zinc-200\/80,
-  .dark .border-zinc-100,
-  .dark .divide-zinc-100 > :not(:last-child),
-  .dark .divide-\[\#E1DED4\] > :not(:last-child) {
-    border-color: var(--border-subtle);
   }
 }
 
@@ -484,25 +140,15 @@ pre,
 
 @media print {
   .dark,
-  .dark body,
-  .dark .bg-\[\#FBFAF7\],
-  .dark .bg-white {
+  .dark body {
     background: #ffffff !important;
     color: #000000 !important;
   }
 }
 
-/* Landing page. Type: four sizes only, hierarchy comes from face, weight and colour. */
-.landing {
-  --font-display: var(--font-tiro), ui-serif, Georgia, serif;
-  --font-sans: var(--font-hind), system-ui, sans-serif;
-  --type-display: clamp(2.5rem, max(6.4vw, min(11.7vw, 2.75rem)), 5.5rem);
-  --type-title: 2rem;
-  --type-body: 1.125rem;
-  --type-small: 0.875rem;
-  --photo-ink: #f6f5f1;
-  --photo-shade: 14 20 16;
-  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+/* Shared by the landing page and every app screen that has moved to the new look. */
+.landing,
+.app-screen {
   background: var(--bg-warm);
   color: var(--text-primary);
   font-family: var(--font-sans);
@@ -510,8 +156,19 @@ pre,
   line-height: 1.55;
 }
 
+/* Landing page. Type: four sizes only, hierarchy comes from face, weight and colour. */
+.landing {
+  --type-display: clamp(2.75rem, 15vw, 4rem);
+}
+
+@media (min-width: 640px) {
+  .landing {
+    --type-display: clamp(4rem, min(8.8vw, 17svh), 8.5rem);
+  }
+}
+
 .landing .type-display,
-.landing .type-title {
+:is(.landing, .app-screen) .type-title {
   font-family: var(--font-display);
   font-weight: 400;
   text-wrap: balance;
@@ -520,25 +177,25 @@ pre,
 .landing .type-display {
   font-size: var(--type-display);
   letter-spacing: -0.01em;
-  line-height: 1.08;
+  line-height: 1.02;
 }
 
-.landing .type-title {
+:is(.landing, .app-screen) .type-title {
   font-size: var(--type-title);
   letter-spacing: -0.005em;
   line-height: 1.2;
 }
 
-.landing .type-small {
+:is(.landing, .app-screen) .type-small {
   font-size: var(--type-small);
   line-height: 1.5;
 }
 
-.landing :is(a, button, summary) {
+:is(.landing, .app-screen) :is(a, button, summary) {
   touch-action: manipulation;
 }
 
-.landing :focus-visible {
+:is(.landing, .app-screen) :focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }
@@ -585,14 +242,93 @@ pre,
   transition: opacity 600ms ease-out;
 }
 
+/* Phones: the photo stays open at the top and the text stands on solid shade. */
 .hero-shade {
   z-index: 2;
   background: linear-gradient(
-    to top,
-    rgb(var(--photo-shade) / 0.86),
-    rgb(var(--photo-shade) / 0.64) 45%,
-    rgb(var(--photo-shade) / 0.68)
+    to bottom,
+    rgb(var(--photo-shade) / 0.78) 3.5rem,
+    rgb(var(--photo-shade) / 0.2) 7.5rem,
+    rgb(var(--photo-shade) / 0.12) calc(64% - 14rem),
+    rgb(var(--photo-shade)) 64%
   );
+}
+
+/* Small phones: the text fills most of the screen, so the shade does too. */
+@media (max-width: 359px), (max-width: 1023px) and (max-height: 720px) {
+  .hero-shade {
+    background: linear-gradient(
+      to bottom,
+      rgb(var(--photo-shade) / 0.7),
+      rgb(var(--photo-shade) / 0.74) 40%,
+      rgb(var(--photo-shade)) 64%
+    );
+  }
+}
+
+/* The two brighter photos need a little more behind the headline. */
+.hero-shade-more {
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 600ms ease-out;
+}
+
+.hero-shade-more.is-shown {
+  opacity: 1;
+}
+
+/* Wide screens: the text is on the left, so the photo opens towards the right. */
+@media (min-width: 1024px) {
+  .hero-shade {
+    background:
+      linear-gradient(
+        to bottom,
+        rgb(var(--photo-shade) / 0.62),
+        rgb(var(--photo-shade) / 0) 9rem
+      ),
+      linear-gradient(
+        to right,
+        rgb(var(--photo-shade) / 0.86),
+        rgb(var(--photo-shade) / 0.7) 36%,
+        rgb(var(--photo-shade) / 0.5) 64%,
+        rgb(var(--photo-shade) / 0.08) 88%
+      );
+  }
+
+  .hero-shade-more {
+    background: linear-gradient(
+      to right,
+      rgb(var(--photo-shade) / 0.3) 64%,
+      rgb(var(--photo-shade) / 0) 88%
+    );
+  }
+}
+
+/* Evening: one more layer on top, faded in with the dark theme. */
+.hero-night {
+  z-index: 3;
+  background: rgb(var(--photo-shade) / 0.55);
+  opacity: 0;
+  transition: opacity 250ms ease-out;
+}
+
+.dark .hero-night {
+  opacity: 1;
+}
+
+/* The narrowest phones keep the mark and drop the word. It stays readable to screen readers. */
+@media (max-width: 359px) {
+  #hero header a:has(.wordmark) {
+    min-width: 44px;
+  }
+
+  #hero header .wordmark {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 
 /* One page-load moment. Plain CSS, so the text always ends up visible. */
@@ -664,6 +400,7 @@ pre,
 
   .hero-photo,
   .hero-photo.is-shown,
+  .hero-shade-more,
   .landing-button,
   .sticky-conversion-bar,
   .sticky-conversion-bar:not(.is-shown) {

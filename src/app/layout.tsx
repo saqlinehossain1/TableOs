@@ -1,27 +1,32 @@
-import "@fontsource-variable/fraunces";
-import "@fontsource-variable/jetbrains-mono";
 import type { Metadata } from "next";
-import { DM_Sans, Noto_Sans_Bengali } from "next/font/google";
-import { AmbientBackground } from "@/components/ambient-background";
+import { Hind_Siliguri, Tiro_Bangla } from "next/font/google";
+import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
+import "./app-ui.css";
+import "./auth.css";
+import "./guest.css";
 
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-dm-sans",
+// Both families cover Latin, Bangla and the ৳ sign.
+const tiroBangla = Tiro_Bangla({
+  subsets: ["latin", "bengali"],
+  weight: "400",
+  variable: "--font-tiro",
   display: "swap",
 });
 
-const notoSansBengali = Noto_Sans_Bengali({
-  subsets: ["bengali"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-noto-bengali",
+const hindSiliguri = Hind_Siliguri({
+  subsets: ["latin", "bengali"],
+  weight: ["400", "500", "600"],
+  variable: "--font-hind",
   display: "swap",
 });
 
 export const metadata: Metadata = {
+  metadataBase: siteUrl(),
+  openGraph: { type: "website", siteName: "TableOS" },
+  twitter: { card: "summary_large_image" },
   title: {
-    default: "TableOS — Digital Restaurant Menu & Table Operating System",
+    default: "TableOS: Digital Restaurant Menu & Table Operating System",
     template: "%s · TableOS",
   },
   description:
@@ -40,14 +45,13 @@ export default function RootLayout({
       lang="en"
       data-scroll-behavior="smooth"
       suppressHydrationWarning
-      className={`${dmSans.variable} ${notoSansBengali.variable}`}
+      className={`${tiroBangla.variable} ${hindSiliguri.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="relative min-h-screen bg-[var(--bg-warm)] font-sans text-[var(--text-primary)] antialiased">
-        <AmbientBackground />
-        <div className="relative z-10">{children}</div>
+        {children}
       </body>
     </html>
   );

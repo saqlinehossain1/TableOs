@@ -1,302 +1,304 @@
 "use client";
 
-import { ArrowLeft, Eye, EyeOff, QrCode, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { BlurFade } from "@/components/motion-primitives";
-import { ButtonSpinner } from "@/components/ui/loaders";
-import { BorderBeamCard, ShimmerButton } from "@/components/ui/magic-ui";
-import { ThemeToggle } from "@/components/theme-toggle";
-import { slugifyRestaurantName } from "@/lib/validation";
+import { type FormEvent, use, useEffect, useRef, useState } from "react";
+import {
+  AuthField,
+  AuthShell,
+  commonFailure,
+  OtherWays,
+  PasswordField,
+  SubmitButton,
+  useAuthRequest,
+} from "@/components/auth-shell";
+import { PlanChoice } from "@/components/plan-choice";
+import { Notice } from "@/components/ui/app-kit";
+import { useStaffPrefs } from "@/components/ui/staff-header";
+import { AUTH_COPY, type RegisterField } from "@/lib/auth-copy";
+import { PLAN_COPY } from "@/lib/plan-copy";
+import { PLAN_IDS, planForTables, type PlanId, PLANS } from "@/lib/plans";
+import { registerRestaurantSchema, slugifyRestaurantName } from "@/lib/validation";
 
-export default function RegisterPage() {
-  const router = useRouter();
-  const [restaurantName, setRestaurantName] = useState("");
-  const [slug, setSlug] = useState("");
-  const [slugEdited, setSlugEdited] = useState(false);
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
-  const [ownerName, setOwnerName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+const EMPTY: Record<RegisterField, string> = {
+  restaurantName: "",
+  slug: "",
+  phone: "",
+  address: "",
+  ownerName: "",
+  email: "",
+  password: "",
+};
+/** Fields of each step. The plan step has none that can be wrong. */
+const STEPS: RegisterField[][] = [
+  ["restaurantName", "slug", "phone", "address"],
+  ["ownerName", "email", "password"],
+  [],
+];
+const ORDER = STEPS.flat();
+
+type Problems = Partial<Record<RegisterField, string>>;
+
+export default function RegisterPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ plan?: string | string[] }>;
+}) {
+  const linked = String(use(searchParams).plan ?? "").toUpperCase();
+  const prefs = useStaffPrefs("waiter");
+  const t = AUTH_COPY[prefs.lang];
+  const words = t.register;
+  const planWords = PLAN_COPY[prefs.lang];
+  const request = useAuthRequest();
+  const formRef = useRef<HTMLFormElement>(null);
+  const stepRef = useRef<HTMLHeadingElement>(null);
+  const [step, setStep] = useState(0);
+  /** What gets the focus once its step is on screen: a field, or the heading. */
+  const [focus, setFocus] = useState<{ field?: RegisterField } | null>(null);
+  const [values, setValues] = useState(EMPTY);
+  const [plan, setPlan] = useState<PlanId>(
+    PLAN_IDS.find((id) => id === linked) ?? "TRIAL",
+  );
+  const [tables, setTables] = useState("");
+  const [codeEdited, setCodeEdited] = useState(false);
+  const [problems, setProblems] = useState<Problems>({});
   const [error, setError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [busy, setBusy] = useState(false);
 
-  function handleNameChange(value: string) {
-    setRestaurantName(value);
-    if (!slugEdited) {
-      setSlug(slugifyRestaurantName(value));
-    }
+  useEffect(() => {
+    if (!focus) return;
+    if (focus.field) {
+      formRef.current
+        ?.querySelector<HTMLInputElement>(`[name="${focus.field}"]`)
+        ?.focus();
+    } else stepRef.current?.focus();
+  }, [focus]);
+
+  function change(field: RegisterField, value: string) {
+    // The code follows the name until someone writes their own.
+    const alsoCode = field === "restaurantName" && !codeEdited;
+    setValues({
+      ...values,
+      [field]: value,
+      ...(alsoCode && { slug: slugifyRestaurantName(value) }),
+    });
+    setProblems({ ...problems, [field]: undefined, ...(alsoCode && { slug: undefined }) });
   }
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  function goTo(next: number) {
+    setStep(next);
     setError(null);
-    setSubmitting(true);
-
-    try {
-      const res = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          restaurantName,
-          slug,
-          phone,
-          address,
-          ownerName,
-          email,
-          password,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Could not complete registration.");
-        return;
-      }
-
-      router.push(data.redirectTo || "/pending-approval");
-      router.refresh();
-    } catch {
-      setError("Network error. Please try again.");
-    } finally {
-      setSubmitting(false);
-    }
+    setFocus({});
   }
+
+  /** Marks what is wrong and opens the step that has the first of them. */
+  function mark(next: Problems) {
+    setProblems(next);
+    setError(words.check);
+    const first = ORDER.find((field) => next[field]);
+    if (!first) return;
+    setStep(STEPS.findIndex((fields) => fields.includes(first)));
+    setFocus({ field: first });
+  }
+
+  const wrongFields = (names: string[]): Problems =>
+    Object.fromEntries(
+      ORDER.filter((field) => names.includes(field)).map((field) => [
+        field,
+        words.fields[field],
+      ]),
+    );
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    setError(null);
+    setProblems({});
+    // Same rules as the server, so mistakes show without waiting for it.
+    const body = { ...values, plan };
+    const checked = registerRestaurantSchema.safeParse(body);
+    const wrong = wrongFields(
+      checked.success ? [] : checked.error.issues.map((issue) => String(issue.path[0])),
+    );
+    // Later steps are still empty and must not count yet.
+    const soFar = STEPS.slice(0, step + 1).flat();
+    if (soFar.some((field) => wrong[field])) {
+      mark(Object.fromEntries(soFar.map((field) => [field, wrong[field]])));
+      return;
+    }
+    if (step < STEPS.length - 1) {
+      goTo(step + 1);
+      return;
+    }
+
+    setBusy(true);
+    const failure = await request("/api/auth/register", body, "/pending-approval");
+    if (!failure) return;
+    setBusy(false);
+    if (failure.status === 409) {
+      mark(
+        /email/i.test(failure.text ?? "")
+          ? { email: words.emailTaken }
+          : { slug: words.codeTaken },
+      );
+    } else if (failure.status === 400 && failure.issues) {
+      mark(wrongFields(Object.keys(failure.issues)));
+    } else setError(commonFailure(failure, t));
+  }
+
+  const field = (name: RegisterField) => ({
+    name,
+    value: values[name],
+    error: problems[name],
+    onChange: (event: { target: { value: string } }) => change(name, event.target.value),
+  });
+  const legal = (page: string) => `/${page}${prefs.lang === "bn" ? "#bn" : ""}`;
+  const tableCount = Number(tables);
+  const fits =
+    tableCount < 1
+      ? undefined
+      : plan === "TRIAL" && tableCount <= PLANS.TRIAL.maxTables
+        ? "TRIAL"
+        : planForTables(tableCount);
 
   return (
-    <main className="relative flex min-h-screen flex-col justify-center overflow-hidden bg-transparent px-5 py-10">
-      <div className="relative mx-auto w-full max-w-xl">
-        <BlurFade>
-          <div className="mb-6 flex items-center justify-between">
-            <Link
-              href="/"
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-1 py-0.5 text-sm font-semibold text-[#5F665E] transition hover:text-[#1C211E] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2F5D46]"
-            >
-              <ArrowLeft className="h-4 w-4" />
-              Back to home
+    <AuthShell prefs={prefs} scene="register" title={words.title} note={words.note}>
+      <form ref={formRef} onSubmit={submit} noValidate className="mt-6">
+        <div aria-hidden className="flex gap-1.5">
+          {STEPS.map((fields, index) => (
+            <span
+              key={fields.join() || "plan"}
+              className={`h-1.5 flex-1 rounded-full ${index <= step ? "bg-(--accent-text)" : "bg-(--border-control)"}`}
+            />
+          ))}
+        </div>
+        <h2
+          ref={stepRef}
+          tabIndex={-1}
+          className="mb-5 mt-3 font-semibold outline-none"
+        >
+          {planWords.steps[step]}{" "}
+          <span className="type-small ml-2 font-normal text-(--text-muted)">
+            {planWords.step(step + 1)}
+          </span>
+        </h2>
+
+        <div hidden={step !== 0} className="space-y-5">
+          <AuthField
+            {...field("restaurantName")}
+            label={words.name}
+            autoComplete="organization"
+            maxLength={80}
+          />
+          <AuthField
+            {...field("slug")}
+            label={t.code}
+            hint={words.codeHint}
+            autoComplete="off"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={48}
+            onChange={(event) => {
+              setCodeEdited(event.target.value !== "");
+              change("slug", event.target.value.toLowerCase().replace(/\s+/g, "-"));
+            }}
+          />
+          <AuthField
+            {...field("phone")}
+            label={words.phone}
+            type="tel"
+            autoComplete="tel"
+            maxLength={24}
+          />
+          <AuthField
+            {...field("address")}
+            label={words.address}
+            autoComplete="street-address"
+            maxLength={200}
+          />
+        </div>
+
+        <div hidden={step !== 1} className="space-y-5">
+          <AuthField
+            {...field("ownerName")}
+            label={words.ownerName}
+            autoComplete="name"
+            maxLength={80}
+          />
+          <AuthField
+            {...field("email")}
+            label={t.email}
+            hint={words.emailHint}
+            type="email"
+            autoComplete="email"
+            autoCapitalize="none"
+            spellCheck={false}
+          />
+          <PasswordField
+            {...field("password")}
+            lang={prefs.lang}
+            hint={words.passwordHint}
+            autoComplete="new-password"
+            maxLength={128}
+          />
+        </div>
+
+        <div hidden={step !== 2} className="space-y-5">
+          <AuthField
+            label={planWords.tables}
+            hint={planWords.tablesHint}
+            inputMode="numeric"
+            autoComplete="off"
+            maxLength={3}
+            value={tables}
+            onChange={(event) => setTables(event.target.value.replace(/\D/g, ""))}
+            className="max-w-32 tabular-nums"
+          />
+          <PlanChoice
+            lang={prefs.lang}
+            label={planWords.choosePlan}
+            plans={PLAN_IDS}
+            value={plan}
+            onChange={setPlan}
+            fits={fits}
+          />
+          <p className="text-(--text-muted)">
+            {plan === "TRIAL" ? planWords.trialNote : planWords.paidNote}
+          </p>
+          <p className="type-small">
+            {words.agree}{" "}
+            <Link href={legal("terms")} target="_blank" className="underline underline-offset-4">
+              {words.terms}
             </Link>
-            <ThemeToggle />
-          </div>
+            {words.and}
+            <Link href={legal("privacy")} target="_blank" className="underline underline-offset-4">
+              {words.privacy}
+            </Link>
+          </p>
+        </div>
 
-          <BorderBeamCard>
-            <div className="p-6 sm:p-8">
-              <div className="flex items-start gap-3.5">
-                <div className="btn-tactile-primary flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl">
-                  <QrCode className="h-5 w-5" />
-                </div>
-                <div>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#E3EAE4] px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-[0.06em] text-[#2F5D46]">
-                    <Sparkles className="h-3 w-3" />
-                    14-Day Free Trial · Self-Serve Setup
-                  </span>
-                  <h1 className="font-display mt-1 text-2xl font-semibold tracking-[-0.02em] text-[#1C211E]">
-                    Register Your Restaurant
-                  </h1>
-                  <p className="mt-1 text-xs leading-[1.55] text-[#5F665E]">
-                    Submit your restaurant details for quick Super Admin
-                    approval and unlock your TableOS workspace.
-                  </p>
-                </div>
-              </div>
-
-              <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-                {error && (
-                  <div
-                    role="alert"
-                    className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700"
-                  >
-                    {error}
-                  </div>
-                )}
-
-                <div>
-                  <label
-                    htmlFor="reg-name"
-                    className="mb-1.5 block text-xs font-semibold text-zinc-700"
-                  >
-                    Restaurant Name
-                  </label>
-                  <input
-                    id="reg-name"
-                    type="text"
-                    required
-                    value={restaurantName}
-                    onChange={(e) => handleNameChange(e.target.value)}
-                    placeholder="e.g. Spice Garden Dhaka"
-                    className="w-full rounded-xl border border-zinc-200 bg-[#FAF8F5] px-3.5 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-[#EA580C] focus:bg-white focus:ring-2 focus:ring-orange-100"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="reg-slug"
-                    className="mb-1.5 block text-xs font-semibold text-zinc-700"
-                  >
-                    Restaurant URL Code (Slug)
-                  </label>
-                  <div className="flex items-center rounded-xl border border-zinc-200 bg-[#FAF8F5] px-3.5 focus-within:border-[#EA580C] focus-within:bg-white focus-within:ring-2 focus-within:ring-orange-100">
-                    <span className="font-mono text-xs tabular-nums text-zinc-400">
-                      tableos/m/
-                    </span>
-                    <input
-                      id="reg-slug"
-                      type="text"
-                      required
-                      value={slug}
-                      onChange={(e) => {
-                        setSlugEdited(true);
-                        setSlug(e.target.value.toLowerCase());
-                      }}
-                      placeholder="spice-garden"
-                      className="w-full bg-transparent py-2.5 pl-1 font-mono text-sm tabular-nums text-zinc-900 outline-none"
-                    />
-                  </div>
-                  <p className="mt-1 text-[11px] leading-[1.5] text-zinc-500">
-                    Used on table QR links and your waiters&apos; &amp;
-                    kitchen&apos;s PIN login screen.
-                  </p>
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="reg-phone"
-                      className="mb-1.5 block text-xs font-semibold text-zinc-700"
-                    >
-                      Phone Number
-                    </label>
-                    <input
-                      id="reg-phone"
-                      type="tel"
-                      required
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="017XXXXXXXX"
-                      className="w-full rounded-xl border border-zinc-200 bg-[#FAF8F5] px-3.5 py-2.5 font-mono text-sm tabular-nums text-zinc-900 outline-none transition focus:border-[#EA580C] focus:bg-white focus:ring-2 focus:ring-orange-100"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="reg-owner"
-                      className="mb-1.5 block text-xs font-semibold text-zinc-700"
-                    >
-                      Owner Full Name
-                    </label>
-                    <input
-                      id="reg-owner"
-                      type="text"
-                      required
-                      value={ownerName}
-                      onChange={(e) => setOwnerName(e.target.value)}
-                      placeholder="Rahim Uddin"
-                      className="w-full rounded-xl border border-zinc-200 bg-[#FAF8F5] px-3.5 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-[#EA580C] focus:bg-white focus:ring-2 focus:ring-orange-100"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="reg-address"
-                    className="mb-1.5 block text-xs font-semibold text-zinc-700"
-                  >
-                    Restaurant Address
-                  </label>
-                  <input
-                    id="reg-address"
-                    type="text"
-                    required
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    placeholder="House 12, Road 4, Banani, Dhaka"
-                    className="w-full rounded-xl border border-zinc-200 bg-[#FAF8F5] px-3.5 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-[#EA580C] focus:bg-white focus:ring-2 focus:ring-orange-100"
-                  />
-                </div>
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="reg-email"
-                      className="mb-1.5 block text-xs font-semibold text-zinc-700"
-                    >
-                      Owner Email
-                    </label>
-                    <input
-                      id="reg-email"
-                      type="email"
-                      required
-                      autoComplete="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="owner@restaurant.com"
-                      className="w-full rounded-xl border border-zinc-200 bg-[#FAF8F5] px-3.5 py-2.5 text-sm text-zinc-900 outline-none transition focus:border-[#EA580C] focus:bg-white focus:ring-2 focus:ring-orange-100"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="reg-password"
-                      className="mb-1.5 block text-xs font-semibold text-zinc-700"
-                    >
-                      Password (min 8 chars)
-                    </label>
-                    <div className="relative">
-                      <input
-                        id="reg-password"
-                        type={showPassword ? "text" : "password"}
-                        required
-                        minLength={8}
-                        autoComplete="new-password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="••••••••"
-                        className="w-full rounded-xl border border-zinc-200 bg-[#FAF8F5] py-2.5 pl-3.5 pr-10 text-sm text-zinc-900 outline-none transition focus:border-[#EA580C] focus:bg-white focus:ring-2 focus:ring-orange-100"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((prev) => !prev)}
-                        aria-label={
-                          showPassword ? "Hide password" : "Show password"
-                        }
-                        className="absolute right-3 top-2.5 cursor-pointer rounded-md p-0.5 text-zinc-500 transition hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#EA580C]"
-                      >
-                        {showPassword ? (
-                          <EyeOff className="h-4 w-4" />
-                        ) : (
-                          <Eye className="h-4 w-4" />
-                        )}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <ShimmerButton
-                  type="submit"
-                  disabled={submitting}
-                  className="mt-2 w-full rounded-xl px-4 py-3 text-sm font-bold disabled:opacity-60"
-                >
-                  {submitting && <ButtonSpinner />}
-                  {submitting
-                    ? "Submitting application..."
-                    : "Submit for Approval"}
-                </ShimmerButton>
-              </form>
-
-              <p className="mt-5 border-t border-zinc-100 pt-4 text-center text-xs text-zinc-500">
-                Already registered?{" "}
-                <Link
-                  href="/login"
-                  className="cursor-pointer font-semibold text-[#C2410C] hover:underline"
-                >
-                  Sign in here
-                </Link>
-              </p>
-            </div>
-          </BorderBeamCard>
-        </BlurFade>
-      </div>
-    </main>
+        {error && (
+          <Notice tone="danger" className="mt-5">
+            {error}
+          </Notice>
+        )}
+        <div className="mt-5 flex gap-3">
+          {step > 0 && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => goTo(step - 1)}
+              className="ui-button shrink-0"
+            >
+              {planWords.back}
+            </button>
+          )}
+          <SubmitButton busy={busy} busyLabel={words.sending}>
+            {step < 2 ? planWords.next : words.submit}
+          </SubmitButton>
+        </div>
+      </form>
+      <OtherWays links={[{ href: "/login", label: words.haveAccount }]} />
+    </AuthShell>
   );
 }

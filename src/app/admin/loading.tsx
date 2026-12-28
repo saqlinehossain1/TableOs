@@ -1,18 +1,21 @@
+import { SkeletonBlock } from "@/components/ui/loaders";
+
+/** Title, action and rows, the same places as on every admin page. */
 export default function AdminLoading() {
   return (
-    <main className="mx-auto max-w-7xl space-y-6 px-6 py-8 pb-24 md:pb-10 md:pl-28">
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="h-24 animate-pulse rounded-2xl border border-[#E1DED4] bg-[#FBFAF7]/70" />
-        <div className="h-24 animate-pulse rounded-2xl border border-[#E1DED4] bg-[#FBFAF7]/70" />
-        <div className="h-24 animate-pulse rounded-2xl border border-[#E1DED4] bg-[#FBFAF7]/70" />
+    <div>
+      <p role="status" className="sr-only">
+        Loading. লোড হচ্ছে।
+      </p>
+      <div className="flex items-end justify-between gap-3">
+        <SkeletonBlock className="h-12 w-40" />
+        <SkeletonBlock className="h-12 w-32" />
       </div>
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="h-28 animate-pulse rounded-2xl border border-[#E1DED4] bg-[#FBFAF7]/70" />
-        <div className="h-28 animate-pulse rounded-2xl border border-[#E1DED4] bg-[#FBFAF7]/70" />
-        <div className="h-28 animate-pulse rounded-2xl border border-[#E1DED4] bg-[#FBFAF7]/70" />
-        <div className="h-28 animate-pulse rounded-2xl border border-[#E1DED4] bg-[#FBFAF7]/70" />
+      <SkeletonBlock className="mt-5 h-28" />
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <SkeletonBlock className="h-72" />
+        <SkeletonBlock className="h-72" />
       </div>
-      <div className="h-72 animate-pulse rounded-2xl border border-[#E1DED4] bg-[#FBFAF7]/70" />
-    </main>
+    </div>
   );
 }

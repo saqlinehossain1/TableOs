@@ -20,6 +20,10 @@ function getStore(): Map<string, RateLimitBucket> {
   return globalForRateLimit.rateLimitStore;
 }
 
+/**
+ * Counts in the memory of this server. Fine for guests who tap too often.
+ * Passwords and PINs use shared-limit.ts.
+ */
 export function checkRateLimit(
   key: string,
   limit: number,

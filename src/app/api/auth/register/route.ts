@@ -3,13 +3,33 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { accounts, restaurants, staffMembers } from "@/db/schema";
 import { hashSecret, setSessionCookie } from "@/lib/auth";
-import { checkRateLimit } from "@/lib/rate-limit";
-import { getClientIp } from "@/lib/utils";
+import { PLANS } from "@/lib/plans";
+import { checkSharedLimit } from "@/lib/shared-limit";
+import { readJson } from "@/lib/read-json";
+import { getClientIp, isDuplicate } from "@/lib/utils";
 import { registerRestaurantSchema } from "@/lib/validation";
+
+/** Why this email or restaurant code cannot be used, or null when it can. */
+async function findTaken(email: string, slug: string) {
+  const db = getDb();
+  const [[account], [restaurant]] = await Promise.all([
+    db.select({ id: accounts.id }).from(accounts).where(eq(accounts.email, email)).limit(1),
+    db
+      .select({ id: restaurants.id })
+      .from(restaurants)
+      .where(eq(restaurants.slug, slug))
+      .limit(1),
+  ]);
+  if (account) return "An account with this email already exists.";
+  if (restaurant) {
+    return "This restaurant URL code is already taken. Please choose another.";
+  }
+  return null;
+}
 
 export async function POST(request: Request) {
   const ip = getClientIp(request.headers);
-  const rate = checkRateLimit(`register:${ip}`, 10, 15 * 60 * 1000);
+  const rate = await checkSharedLimit(`register:${ip}`, 10, 15 * 60 * 1000);
   if (!rate.allowed) {
     return NextResponse.json(
       {
@@ -21,7 +41,7 @@ export async function POST(request: Request) {
 
   let body: unknown;
   try {
-    body = await request.json();
+    body = await readJson(request);
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
@@ -40,31 +60,12 @@ export async function POST(request: Request) {
   const data = parsed.data;
   const db = getDb();
 
-  const [existingAccount] = await db
-    .select({ id: accounts.id })
-    .from(accounts)
-    .where(eq(accounts.email, data.email))
-    .limit(1);
-
-  if (existingAccount) {
-    return NextResponse.json(
-      { error: "An account with this email already exists." },
-      { status: 409 },
-    );
-  }
-
-  const [existingRestaurant] = await db
-    .select({ id: restaurants.id })
-    .from(restaurants)
-    .where(eq(restaurants.slug, data.slug))
-    .limit(1);
-
-  if (existingRestaurant) {
-    return NextResponse.json(
-      { error: "This restaurant URL code is already taken. Please choose another." },
-      { status: 409 },
-    );
-  }
+  const refusal = async () => {
+    const taken = await findTaken(data.email, data.slug);
+    return taken && NextResponse.json({ error: taken }, { status: 409 });
+  };
+  const refused = await refusal();
+  if (refused) return refused;
 
   const passwordHash = await hashSecret(data.password);
 
@@ -91,9 +92,9 @@ export async function POST(request: Request) {
         phone: data.phone,
         address: data.address,
         ownerAccountId: account.id,
-        subscriptionPlan: "TRIAL",
+        subscriptionPlan: data.plan,
         subscriptionStatus: "PENDING_APPROVAL",
-        maxTables: 10,
+        maxTables: PLANS[data.plan].maxTables,
       })
       .returning({
         id: restaurants.id,
@@ -112,7 +113,17 @@ export async function POST(request: Request) {
       .returning({ id: staffMembers.id });
 
     return { account, restaurant, staff };
+  }).catch((error) => {
+    if (isDuplicate(error)) return null;
+    throw error;
   });
+
+  if (!created) {
+    return (
+      (await refusal()) ??
+      NextResponse.json({ error: "Please try again." }, { status: 409 })
+    );
+  }
 
   await setSessionCookie({
     sessionType: "ACCOUNT",
@@ -122,7 +133,7 @@ export async function POST(request: Request) {
     globalRole: "USER",
     restaurantRole: "OWNER",
     name: created.account.fullName,
-  });
+  }, passwordHash);
 
   return NextResponse.json(
     {

@@ -1,31 +1,42 @@
-import { ButtonSpinner, SkeletonBlock } from "@/components/ui/loaders";
+import { SkeletonBlock } from "@/components/ui/loaders";
 
+/** Same blocks as the real menu, so nothing jumps when it arrives. */
 export default function GuestMenuLoading() {
   return (
-    <div className="mx-auto min-h-screen max-w-md bg-[#FAF8F5] px-4 py-5 space-y-4">
-      <div className="flex items-center justify-between rounded-2xl border border-zinc-200 bg-white p-4">
-        <div className="flex items-center gap-3">
-          <SkeletonBlock className="h-9 w-9 rounded-xl" />
-          <div className="space-y-1.5">
-            <SkeletonBlock className="h-4 w-36" />
-            <SkeletonBlock className="h-3 w-20" />
+    <div className="app-screen">
+      <div className="guest-head is-menu">
+        <div className="mx-auto flex h-[10.75rem] max-w-3xl flex-col px-4 pt-3">
+          <p role="status" className="sr-only">
+            Loading the menu. মেনু আসছে।
+          </p>
+          <div className="flex items-center gap-2">
+            <SkeletonBlock className="h-11 w-11" />
+            <SkeletonBlock className="h-5 w-24" />
+            <SkeletonBlock className="ml-auto h-11 w-16" />
+            <SkeletonBlock className="h-11 w-11" />
           </div>
+          <SkeletonBlock className="my-auto h-9 w-1/2" />
         </div>
-        <SkeletonBlock className="h-7 w-20 rounded-full" />
       </div>
-
-      <SkeletonBlock className="h-32 rounded-2xl border border-zinc-200" />
-      <SkeletonBlock className="h-10 rounded-full" />
-
-      <div className="flex items-center justify-center gap-2 py-2 text-xs font-semibold text-zinc-500">
-        <ButtonSpinner className="h-3.5 w-3.5 text-[#C2410C]" />
-        <span>Loading live table menu...</span>
-      </div>
-
-      <div className="space-y-3">
-        <SkeletonBlock className="h-28 rounded-2xl border border-zinc-200" />
-        <SkeletonBlock className="h-28 rounded-2xl border border-zinc-200" />
-        <SkeletonBlock className="h-28 rounded-2xl border border-zinc-200" />
+      <div className="mx-auto max-w-3xl px-4 pt-4">
+        <SkeletonBlock className="h-12" />
+        <div className="mt-4 flex gap-2">
+          <SkeletonBlock className="h-11 w-14" />
+          <SkeletonBlock className="h-11 w-32" />
+          <SkeletonBlock className="h-11 w-24" />
+        </div>
+        <div className="mt-8 space-y-3">
+          {[0, 1, 2, 3].map((row) => (
+            <div key={row} className="dish-card">
+              <SkeletonBlock className="w-28 shrink-0 self-stretch rounded-none!" />
+              <div className="flex-1 space-y-2 p-3">
+                <SkeletonBlock className="h-5 w-2/3" />
+                <SkeletonBlock className="h-4" />
+                <SkeletonBlock className="h-5 w-16" />
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

@@ -8,10 +8,8 @@ const THEME_STORAGE_KEY = "tableos-theme";
 
 export function ThemeToggle({ className }: { className?: string }) {
   const [dark, setDark] = useState(false);
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
     setDark(document.documentElement.classList.contains("dark"));
   }, []);
 
@@ -40,11 +38,9 @@ export function ThemeToggle({ className }: { className?: string }) {
         className,
       )}
     >
-      {mounted && dark ? (
-        <Sun className="h-4 w-4 text-amber-300" />
-      ) : (
-        <Moon className="h-4 w-4 text-[#5F665E]" />
-      )}
+      {/* CSS picks the icon, so it is right before React loads. */}
+      <Sun aria-hidden className="hidden h-4 w-4 text-amber-300 dark:block" />
+      <Moon aria-hidden className="h-4 w-4 dark:hidden" />
     </button>
   );
 }

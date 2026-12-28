@@ -2,21 +2,58 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import {
+  menuCategories,
   menuItems,
   menuItemVariants,
   orderItems,
+  orderRequests,
   orders,
+  restaurants,
 } from "@/db/schema";
 import { calculateOrderTotals } from "@/lib/order-pricing";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { verifyActiveGuestSession } from "@/lib/table-session";
+import { readJson } from "@/lib/read-json";
+import {
+  type DbTransaction,
+  lockTableSession,
+  SESSION_ENDED,
+  verifyActiveGuestSession,
+} from "@/lib/table-session";
 import { getClientIp } from "@/lib/utils";
 import { placeGuestOrderSchema } from "@/lib/validation";
+
+/** One crore taka. Far above any real order, and below what a column can hold. */
+const MAX_ORDER_TOTAL = 10_000_000;
+
+/** The order that this request already became, when the phone sends it again. */
+async function findSentOrder(
+  db: DbTransaction | ReturnType<typeof getDb>,
+  sessionId: string,
+  requestId: string | undefined,
+) {
+  if (!requestId) return null;
+  const [found] = await db
+    .select({ order: orders })
+    .from(orderRequests)
+    .innerJoin(orders, eq(orderRequests.orderId, orders.id))
+    .where(
+      and(
+        eq(orderRequests.tableSessionId, sessionId),
+        eq(orderRequests.requestId, requestId),
+      ),
+    );
+  if (!found) return null;
+  const items = await db
+    .select()
+    .from(orderItems)
+    .where(eq(orderItems.orderId, found.order.id));
+  return { ...found.order, items };
+}
 
 export async function POST(request: Request) {
   let body: unknown;
   try {
-    body = await request.json();
+    body = await readJson(request);
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
@@ -45,6 +82,11 @@ export async function POST(request: Request) {
     );
   }
 
+  // Before anything that could refuse it, since the order is already in.
+  const db = getDb();
+  const sent = await findSentOrder(db, verified.session.id, data.requestId);
+  if (sent) return NextResponse.json({ order: sent });
+
   const ip = getClientIp(request.headers);
   const rate = checkRateLimit(
     `guest-order:${verified.session.id}:${ip}`,
@@ -55,29 +97,6 @@ export async function POST(request: Request) {
     return NextResponse.json(
       {
         error: `Too many order submissions. Wait ${rate.retryAfterSeconds}s.`,
-      },
-      { status: 429 },
-    );
-  }
-
-  const db = getDb();
-
-  // Anti-spam guard: cap concurrent unconfirmed orders per table session.
-  const [pendingCountRow] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(orders)
-    .where(
-      and(
-        eq(orders.tableSessionId, verified.session.id),
-        eq(orders.status, "PENDING_CONFIRMATION"),
-      ),
-    );
-
-  if ((pendingCountRow?.count || 0) >= 3) {
-    return NextResponse.json(
-      {
-        error:
-          "You already have pending orders waiting for waiter confirmation. Please wait for your server.",
       },
       { status: 429 },
     );
@@ -95,15 +114,16 @@ export async function POST(request: Request) {
   );
 
   const dbItems = await db
-    .select()
+    .select({ item: menuItems, categoryIsActive: menuCategories.isActive })
     .from(menuItems)
+    .innerJoin(menuCategories, eq(menuItems.categoryId, menuCategories.id))
     .where(
       and(
         eq(menuItems.restaurantId, verified.restaurant.id),
         inArray(menuItems.id, requestedItemIds),
       ),
     );
-  const itemById = new Map(dbItems.map((item) => [item.id, item]));
+  const itemById = new Map(dbItems.map((row) => [row.item.id, row]));
 
   const dbVariants =
     requestedVariantIds.length > 0
@@ -129,14 +149,16 @@ export async function POST(request: Request) {
   }[] = [];
 
   for (const line of data.items) {
-    const dbItem = itemById.get(line.menuItemId);
-    if (!dbItem) {
+    const found = itemById.get(line.menuItemId);
+    if (!found) {
       return NextResponse.json(
         { error: "One or more selected menu items no longer exist." },
         { status: 400 },
       );
     }
-    if (!dbItem.isAvailable) {
+    const { item: dbItem, categoryIsActive } = found;
+    // A page opened earlier can still show a section that was hidden since.
+    if (!dbItem.isAvailable || !categoryIsActive) {
       return NextResponse.json(
         { error: `"${dbItem.name}" is currently out of stock.` },
         { status: 409 },
@@ -179,8 +201,55 @@ export async function POST(request: Request) {
     preparedLines.map((l) => ({ unitPrice: l.unitPrice, quantity: l.quantity })),
     vatPercent,
   );
+  if (totals.totalAmount > MAX_ORDER_TOTAL) {
+    return NextResponse.json(
+      { error: "This order is too large. Please ask a waiter." },
+      { status: 400 },
+    );
+  }
 
-  const createdOrder = await db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
+    const session = await lockTableSession(
+      tx,
+      verified.session.id,
+      verified.restaurant.id,
+    );
+    if (!session || session.status === "CLOSED") {
+      return {
+        error: SESSION_ENDED,
+        status: 409 as const,
+        sessionClosed: true,
+      };
+    }
+
+    // Two copies can arrive together. The second one waited for the lock above.
+    const same = await findSentOrder(tx, session.id, data.requestId);
+    if (same) return { order: same, again: true };
+
+    // Anti-spam guard: cap concurrent unconfirmed orders per table session.
+    const [pending] = await tx
+      .select({ count: sql<number>`count(*)::int` })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.tableSessionId, session.id),
+          eq(orders.status, "PENDING_CONFIRMATION"),
+        ),
+      );
+    if (pending.count >= 3) {
+      return {
+        error:
+          "You already have pending orders waiting for waiter confirmation. Please wait for your server.",
+        status: 429 as const,
+      };
+    }
+
+    // One order at a time per restaurant takes a number, so none is used twice.
+    await tx
+      .select({ id: restaurants.id })
+      .from(restaurants)
+      .where(eq(restaurants.id, verified.restaurant.id))
+      .for("no key update");
     const [maxOrderRow] = await tx
       .select({
         maxNumber: sql<number>`coalesce(max(${orders.orderNumber}), 0)::int`,
@@ -220,11 +289,24 @@ export async function POST(request: Request) {
       )
       .returning();
 
-    return {
-      ...insertedOrder,
-      items: insertedItems,
-    };
+    if (data.requestId) {
+      await tx.insert(orderRequests).values({
+        tableSessionId: session.id,
+        requestId: data.requestId,
+        orderId: insertedOrder.id,
+      });
+    }
+
+    return { order: { ...insertedOrder, items: insertedItems }, again: false };
   });
 
-  return NextResponse.json({ order: createdOrder }, { status: 201 });
+  if ("error" in result) {
+    const { status, ...body } = result;
+    return NextResponse.json(body, { status });
+  }
+
+  return NextResponse.json(
+    { order: result.order },
+    { status: result.again ? 200 : 201 },
+  );
 }
