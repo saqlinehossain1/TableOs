@@ -1,6 +1,6 @@
 # Deploy
 
-TableOS is a normal Next.js app with one PostgreSQL database. It keeps no files on the server: uploaded photos are in the database. Any host that runs Next.js 15 works. The code is prepared for Vercel and Supabase.
+TableOS is a normal Next.js app with one PostgreSQL database. It keeps no files on the server: uploaded photos are in the database. Any host that runs Next.js 15 works. The code is prepared for Netlify or Vercel, with Supabase.
 
 > **Not tested yet:** TableOS has been built and tested on a developer computer, and never on a real host. Go through the check at the end with your own phone before you invite a restaurant.
 
@@ -17,6 +17,17 @@ TableOS is a normal Next.js app with one PostgreSQL database. It keeps no files 
 4. On the host, set `DATABASE_URL`, `AUTH_SECRET` and `SITE_URL`. Make a new `AUTH_SECRET` for the live site, and keep a copy of it.
 5. Deploy. Build command `npm run build`, Node.js 22 or newer.
 6. Set up [backups](backup.md) and restore one as a test.
+
+### On Netlify
+
+[`netlify.toml`](../../netlify.toml) holds the build command and the Node.js version. Netlify finds Next.js by itself.
+
+1. Add a new project from the GitHub repository, and choose the branch that goes live.
+2. Before the first deploy, add `DATABASE_URL` and `AUTH_SECRET` under **Environment variables**, and mark both as secret. Do not mark `SITE_URL` as secret: it is printed on the pages, and Netlify stops a build that shows a secret.
+3. Under **Cloud compute > Functions > Region** choose Tokyo (`nrt`), and deploy again. This needs the Pro plan. Without it the server runs in Ohio, in the United States.
+4. Watch the credits. The kitchen asks for news every 4 seconds and a waiter's phone every 5 seconds, and every request counts. On the free plan the whole site stops when the credits run out.
+
+If a build stops because of a secret in `.claude/skills/security-review`, that is the example key from Amazon's own documentation. Add it to `SECRETS_SCAN_SMART_DETECTION_OMIT_VALUES`.
 
 ## Every later version
 
@@ -39,9 +50,9 @@ GitHub Actions runs the same checks on every pull request and on every push to `
 
 ## Limits that depend on the host
 
-- **Address of the visitor.** `getClientIp` in `src/lib/utils.ts` takes the last entry of `x-forwarded-for`, which is the one your host adds. If you put another proxy such as Cloudflare in front, everyone would share that proxy's address, and the limits per address would hit all of them together. Change that function first.
+- **Address of the visitor.** `getClientIp` in `src/lib/utils.ts` reads `x-nf-client-connection-ip` on Netlify. Anywhere else it takes the last entry of `x-forwarded-for`, which is the one the host adds. If you put another proxy such as Cloudflare in front, everyone would share that proxy's address, and the limits per address would hit all of them together. Change that function first.
 - **Limits in memory.** Sign-in tries are counted in the database. The lighter limits for guests are counted in the memory of one server, so with several servers a guest gets a little more.
-- **Region.** `vercel.json` runs the server in Tokyo (`hnd1`), because the live database is there (`ap-northeast-1`). If the database moves, change both. Far apart, every page gets slow.
+- **Region.** The live database is in Tokyo (`ap-northeast-1`), and the server should run there too. Far apart, every page gets slow. On Vercel `vercel.json` does it (`hnd1`). On Netlify you choose it on the site, see below. If the database moves, change both.
 - **Connections.** Each server opens up to 10 database connections (`src/db/index.ts`).
 
 ## Check the live site

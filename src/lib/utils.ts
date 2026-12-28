@@ -28,6 +28,10 @@ export function hasNul(...values: string[]): boolean {
  * before it came with the request, so the visitor could have written it.
  */
 export function getClientIp(headers: Headers): string {
+  // Netlify promises only this header. Anywhere else a visitor could send it.
+  if (process.env.ON_NETLIFY === "true") {
+    return headers.get("x-nf-client-connection-ip")?.trim() || "unknown";
+  }
   const forwarded = headers.get("x-forwarded-for");
   if (forwarded) {
     return forwarded.split(",").at(-1)?.trim() || "unknown";
