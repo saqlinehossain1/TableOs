@@ -23,7 +23,7 @@ TableOS is a normal Next.js app with one PostgreSQL database. It keeps no files 
 [`netlify.toml`](../../netlify.toml) holds the build command and the Node.js version. Netlify finds Next.js by itself.
 
 1. Add a new project from the GitHub repository, and choose the branch that goes live.
-2. Before the first deploy, add `DATABASE_URL` and `AUTH_SECRET` under **Environment variables**, and mark both as secret. Do not mark `SITE_URL` as secret: it is printed on the pages, and Netlify stops a build that shows a secret.
+2. Before the first deploy, add `DATABASE_URL` and `AUTH_SECRET` under **Environment variables**, and mark both as secret. Leave out the quotes that stand around them in `.env.local`. Do not mark `SITE_URL` as secret: it is printed on the pages, and Netlify stops a build that shows a secret.
 3. Under **Cloud compute > Functions > Region** choose Tokyo (`nrt`), and deploy again. This needs the Pro plan. Without it the server runs in Ohio, in the United States.
 4. Watch the credits. The kitchen asks for news every 4 seconds and a waiter's phone every 5 seconds, and every request counts. On the free plan the whole site stops when the credits run out.
 

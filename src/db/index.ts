@@ -14,6 +14,13 @@ function createClient() {
     );
   }
 
+  // Without this check the error itself would print the address, password included.
+  if (!URL.canParse(connectionString)) {
+    throw new Error(
+      "DATABASE_URL is not a valid address. Enter it without quotes or spaces.",
+    );
+  }
+
   // prepare: false ensures compatibility with Supabase Transaction Pooler (port 6543).
   return postgres(connectionString, {
     prepare: false,

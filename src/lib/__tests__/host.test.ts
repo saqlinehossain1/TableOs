@@ -37,3 +37,12 @@ describe("address of the site", () => {
     expect(siteUrl().href).toBe("https://example.com/");
   });
 });
+
+describe("address of the database", () => {
+  it("never shows the password when the address is broken", async () => {
+    vi.stubEnv("DATABASE_URL", '"postgresql://user:hidden-word@example.com/db"');
+    const { getDb } = await import("@/db");
+    expect(getDb).toThrow(/without quotes/);
+    expect(getDb).not.toThrow(/hidden-word/);
+  });
+});
