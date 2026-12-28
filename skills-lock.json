@@ -72,6 +72,14 @@
       "source": "emilkowalski/skills",
       "sourceType": "github"
     },
+    "app-docs": {
+      "commit": "1260fa7439b36b18dbf16648ccc7fb44783f6c23",
+      "computedHash": "47be1d9e4eb9db8a98b260b923c9c81702cec1b2c8a2f63efa71b3b92a92efe1",
+      "installMode": "copy",
+      "skillPath": "plugins/dev-tools/skills/app-docs/SKILL.md",
+      "source": "jezweb/claude-skills",
+      "sourceType": "github"
+    },
     "apple-design": {
       "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
       "computedHash": "d1286bfd40bb6612bda04ae5d3bdc9dcbafe13980e97d5e721b076a7b90942ad",
@@ -288,6 +296,14 @@
       "source": "Owl-Listener/designer-skills",
       "sourceType": "github"
     },
+    "core-web-vitals": {
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "computedHash": "de50c203aa9dafa8dee9dd8c06782e3fc610704b83c1c408e4c5ee2337c4cd2a",
+      "installMode": "copy",
+      "skillPath": "skills/core-web-vitals/SKILL.md",
+      "source": "addyosmani/web-quality-skills",
+      "sourceType": "github"
+    },
     "critique-affordance": {
       "commit": "42241ae6e1f74a536a731923b4ea3ec24a3a6a43",
       "computedHash": "65ce7ac344fb051b53aa61a19226eb565d9ffef19b024070766123de2b69f1bd",
@@ -480,6 +496,14 @@
       "source": "Owl-Listener/designer-skills",
       "sourceType": "github"
     },
+    "doc-coauthoring": {
+      "commit": "719bc4d770751e89b8937629f83a2f87bcdef070",
+      "computedHash": "d32facc16a25b47a21a90e79c1e6c072d342a9e41b595b58b86f869ff33ccc26",
+      "installMode": "copy",
+      "skillPath": "skills/doc-coauthoring/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
     "documentation-template": {
       "commit": "42241ae6e1f74a536a731923b4ea3ec24a3a6a43",
       "computedHash": "0c79a16fe23a0f9915b8b18a6f9fba3d0a1478e3c306efb51486cf0297bbcc8c",
@@ -544,6 +568,14 @@
       "source": "Owl-Listener/designer-skills",
       "sourceType": "github"
     },
+    "find-bugs": {
+      "commit": "6bc9c0e69772c3511c424a063e78f396566927dd",
+      "computedHash": "bc847a0fed89a1855a12ad20fc5046f455fadd9951d2ac6ec440e053db71ba52",
+      "installMode": "copy",
+      "skillPath": "skills/find-bugs/SKILL.md",
+      "source": "getsentry/skills",
+      "sourceType": "github"
+    },
     "fitts-law": {
       "commit": "42241ae6e1f74a536a731923b4ea3ec24a3a6a43",
       "computedHash": "a3e0668796c1b007d94afb2da9c80f9f769188da47e9e94046fa5c7719e82233",
@@ -566,6 +598,14 @@
       "installMode": "copy",
       "skillPath": "interaction-design/skills/form-design/SKILL.md",
       "source": "Owl-Listener/designer-skills",
+      "sourceType": "github"
+    },
+    "fp-check": {
+      "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "computedHash": "364313e5f7c4ae2c1116f5934bb9722ccfa45afc008a7824c24d8820f09f37c0",
+      "installMode": "copy",
+      "skillPath": "plugins/fp-check/skills/fp-check/SKILL.md",
+      "source": "trailofbits/skills",
       "sourceType": "github"
     },
     "frontend-design": {
@@ -912,6 +952,14 @@
       "source": "Owl-Listener/designer-skills",
       "sourceType": "github"
     },
+    "project-docs": {
+      "commit": "1260fa7439b36b18dbf16648ccc7fb44783f6c23",
+      "computedHash": "c5d6926beae54a15f9f2913e049fe60b65376111dbb5d26410a0109f5dde4550",
+      "installMode": "copy",
+      "skillPath": "plugins/dev-tools/skills/project-docs/SKILL.md",
+      "source": "jezweb/claude-skills",
+      "sourceType": "github"
+    },
     "prototype": {
       "commit": "3ee2f065beba5b627beba0217d79d17b9c2a8423",
       "computedHash": "edf605585f50e5244dbdef490f29504575ea87a1f11c9d2e3203f7edc3a211d6",
@@ -968,6 +1016,14 @@
       "source": "Owl-Listener/designer-skills",
       "sourceType": "github"
     },
+    "security-review": {
+      "commit": "6bc9c0e69772c3511c424a063e78f396566927dd",
+      "computedHash": "4af8c6b37142b46cbbca40d5f5e6c505699b8785486a7306faf1b79dcce7ff47",
+      "installMode": "copy",
+      "skillPath": "skills/security-review/SKILL.md",
+      "source": "getsentry/skills",
+      "sourceType": "github"
+    },
     "serial-position-effect": {
       "commit": "42241ae6e1f74a536a731923b4ea3ec24a3a6a43",
       "computedHash": "ef74f0450b12bddb5f878cfbd74058464a3fedefeccddef32ab59e8a2601b072",
@@ -1022,6 +1078,22 @@
       "installMode": "copy",
       "skillPath": "design-research/skills/summarize-interview/SKILL.md",
       "source": "Owl-Listener/designer-skills",
+      "sourceType": "github"
+    },
+    "supabase": {
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+      "computedHash": "2fbff32fd63b7d31585cacf0ed43e5bf8d05dd20d6c0c751d256cb967a00eec1",
+      "installMode": "copy",
+      "skillPath": "skills/supabase/SKILL.md",
+      "source": "supabase/agent-skills",
+      "sourceType": "github"
+    },
+    "supabase-postgres-best-practices": {
+      "commit": "c9be0e931b7930f7d02126d04774d904c381e7d7",
+      "computedHash": "3eb972c2d7c818e544e35cc33ea8d7147d4d78ae08142ef40037b0fbac7a2505",
+      "installMode": "copy",
+      "skillPath": "skills/supabase-postgres-best-practices/SKILL.md",
+      "source": "supabase/agent-skills",
       "sourceType": "github"
     },
     "survey-design": {
@@ -1153,6 +1225,14 @@
       "source": "jakubkrehel/skills",
       "sourceType": "github"
     },
+    "variant-analysis": {
+      "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "computedHash": "3ec9c49ed7d71c732de360696f76a26252143077b293c063532de579c6a47e95",
+      "installMode": "copy",
+      "skillPath": "plugins/variant-analysis/skills/variant-analysis/SKILL.md",
+      "source": "trailofbits/skills",
+      "sourceType": "github"
+    },
     "version-control-strategy": {
       "commit": "42241ae6e1f74a536a731923b4ea3ec24a3a6a43",
       "computedHash": "4cf88e6a76ed4bedede0a0df4c8a9e8980c0d5dc958aaea75368de7b6865f67c",
@@ -1183,6 +1263,14 @@
       "installMode": "copy",
       "skillPath": "ui-design/skills/von-restorff-effect/SKILL.md",
       "source": "Owl-Listener/designer-skills",
+      "sourceType": "github"
+    },
+    "web-quality-audit": {
+      "commit": "afa8da942115f2961fdbfa80807ea0b232ff6c00",
+      "computedHash": "fed16ecc3591b557381b15f4c1659b5536f064cecea851799c2dad4668b325b4",
+      "installMode": "copy",
+      "skillPath": "skills/web-quality-audit/SKILL.md",
+      "source": "addyosmani/web-quality-skills",
       "sourceType": "github"
     },
     "wireframe-spec": {

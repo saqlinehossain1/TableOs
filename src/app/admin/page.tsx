@@ -6,10 +6,7 @@ import {
   type AdminLiveFeedItem,
   type AdminOverviewMetrics,
   type AdminPopularDish,
-  type AdminRestaurantInfo,
-  type AdminReviewItem,
   type AdminTrendPoint,
-  type StaffItem,
 } from "@/components/admin-dashboard";
 import { getDb } from "@/db";
 import {
@@ -18,16 +15,13 @@ import {
   payments,
   restaurants,
   restaurantTables,
-  reviews,
-  staffMembers,
   tableSessions,
   waiterCalls,
 } from "@/db/schema";
 import { getVerifiedSession, resolveRedirectPath } from "@/lib/auth";
-import { decryptText } from "@/lib/crypto";
 
 export const metadata: Metadata = {
-  title: "Owner Admin",
+  title: "Overview",
 };
 
 export const dynamic = "force-dynamic";
@@ -49,22 +43,7 @@ export default async function AdminPage() {
 
   const db = getDb();
   const [restaurant] = await db
-    .select({
-      id: restaurants.id,
-      name: restaurants.name,
-      slug: restaurants.slug,
-      phone: restaurants.phone,
-      address: restaurants.address,
-      accentColor: restaurants.accentColor,
-      logoUrl: restaurants.logoUrl,
-      wifiSsid: restaurants.wifiSsid,
-      wifiPasswordEnc: restaurants.wifiPasswordEnc,
-      googleReviewUrl: restaurants.googleReviewUrl,
-      vatPercent: restaurants.vatPercent,
-      subscriptionPlan: restaurants.subscriptionPlan,
-      subscriptionStatus: restaurants.subscriptionStatus,
-      maxTables: restaurants.maxTables,
-    })
+    .select({ id: restaurants.id })
     .from(restaurants)
     .where(eq(restaurants.id, session.restaurant.id))
     .limit(1);
@@ -78,8 +57,6 @@ export default async function AdminPage() {
   sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
 
   const [
-    staffRows,
-    reviewRows,
     paidStats,
     orderStatsRows,
     recentPaidRows,
@@ -89,36 +66,8 @@ export default async function AdminPage() {
   ] = await Promise.all([
     db
       .select({
-        id: staffMembers.id,
-        name: staffMembers.name,
-        role: staffMembers.role,
-        isActive: staffMembers.isActive,
-        pinHash: staffMembers.pinHash,
-        pinEncrypted: staffMembers.pinEncrypted,
-        createdAt: staffMembers.createdAt,
-      })
-      .from(staffMembers)
-      .where(eq(staffMembers.restaurantId, session.restaurant.id))
-      .orderBy(desc(staffMembers.createdAt)),
-    db
-      .select({
-        id: reviews.id,
-        rating: reviews.rating,
-        comment: reviews.comment,
-        customerName: reviews.customerName,
-        customerPhone: reviews.customerPhone,
-        createdAt: reviews.createdAt,
-        tableLabel: restaurantTables.tableLabel,
-      })
-      .from(reviews)
-      .leftJoin(restaurantTables, eq(reviews.tableId, restaurantTables.id))
-      .where(eq(reviews.restaurantId, session.restaurant.id))
-      .orderBy(desc(reviews.createdAt))
-      .limit(12),
-    db
-      .select({
         totalCollected: sql<string>`coalesce(sum(${payments.amount}), 0)::text`,
-        paidCount: sql<number>`count(*)::int`,
+        paidCount: sql<number>`count(*) filter (where ${payments.amount} > 0)::int`,
       })
       .from(payments)
       .where(
@@ -223,7 +172,7 @@ export default async function AdminPage() {
     const bucket = trendMap.get(key);
     if (bucket) {
       bucket.total += Number(row.amount || 0);
-      bucket.count += 1;
+      bucket.count += Number(row.amount) > 0 ? 1 : 0;
     }
   }
   const salesTrend: AdminTrendPoint[] = Array.from(trendMap.entries()).map(
@@ -245,16 +194,17 @@ export default async function AdminPage() {
     ...recentOrderRows.map((o) => ({
       id: `order-${o.id}`,
       kind: "ORDER" as const,
-      title: `Order #${o.orderNumber} · ${o.tableLabel || "Table"}`,
-      subtitle: `৳${Number(o.totalAmount || 0).toFixed(0)}`,
+      tableLabel: o.tableLabel || "Table",
+      orderNumber: o.orderNumber,
+      amount: Number(o.totalAmount || 0),
       status: o.status,
       createdAt: o.createdAt.toISOString(),
     })),
     ...recentCallRows.map((c) => ({
       id: `call-${c.id}`,
       kind: "CALL" as const,
-      title: `${c.tableLabel || "Table"} · ${c.callType} Call`,
-      subtitle: "Waiter assistance",
+      tableLabel: c.tableLabel || "Table",
+      callType: c.callType,
       status: c.status,
       createdAt: c.createdAt.toISOString(),
     })),
@@ -262,49 +212,13 @@ export default async function AdminPage() {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
     .slice(0, 6);
 
-  const serializedStaff: StaffItem[] = staffRows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    role: row.role,
-    isActive: row.isActive,
-    hasPin: Boolean(row.pinHash),
-    pin: row.pinEncrypted ? decryptText(row.pinEncrypted) : null,
-    createdAt: row.createdAt.toISOString(),
-  }));
-
-  const serializedReviews: AdminReviewItem[] = reviewRows.map((row) => ({
-    id: row.id,
-    rating: row.rating,
-    comment: row.comment,
-    customerName: row.customerName,
-    customerPhone: row.customerPhone,
-    tableLabel: row.tableLabel || "Table",
-    createdAt: row.createdAt.toISOString(),
-  }));
-
-  const { wifiPasswordEnc, ...restaurantRest } = restaurant;
-  const serializedRestaurant: AdminRestaurantInfo = {
-    ...restaurantRest,
-    wifiPassword: wifiPasswordEnc ? decryptText(wifiPasswordEnc) : null,
-  };
-
   return (
     <AdminDashboard
-      userName={session.staff.name}
-      initialRestaurant={serializedRestaurant}
-      initialStaff={serializedStaff}
-      recentReviews={serializedReviews}
-      collectedRevenue={liveRevenue}
       paidPaymentsCount={paidStats[0]?.paidCount || 0}
       overviewMetrics={overviewMetrics}
       salesTrend={salesTrend}
       popularDishes={popularDishes}
       liveFeed={liveFeed}
-      supportSession={
-        session.supportSession
-          ? { impersonatorName: session.supportSession.impersonatorName }
-          : undefined
-      }
     />
   );
 }

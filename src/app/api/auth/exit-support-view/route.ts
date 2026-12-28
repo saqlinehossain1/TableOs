@@ -21,6 +21,7 @@ export async function POST() {
       fullName: accounts.fullName,
       globalRole: accounts.globalRole,
       isActive: accounts.isActive,
+      passwordHash: accounts.passwordHash,
     })
     .from(accounts)
     .where(eq(accounts.id, session.supportSession.impersonatedByAccountId))
@@ -45,7 +46,7 @@ export async function POST() {
     accountId: superAdmin.id,
     globalRole: "SUPER_ADMIN",
     name: superAdmin.fullName,
-  });
+  }, superAdmin.passwordHash);
 
   return NextResponse.json({ redirectTo: "/super-admin" });
 }

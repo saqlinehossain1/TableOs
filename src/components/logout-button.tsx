@@ -7,19 +7,32 @@ import { useState } from "react";
 export function LogoutButton({
   redirectTo = "/login",
   className = "",
+  baseClassName = "ui-button",
+  label = "Sign out",
+  busyLabel = "Signing out...",
+  failedLabel = "No connection. Try again.",
 }: {
   redirectTo?: string;
   className?: string;
+  baseClassName?: string;
+  label?: string;
+  busyLabel?: string;
+  /** Takes the place of the label when the request did not get through. */
+  failedLabel?: string;
 }) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
 
   async function handleLogout() {
     setLoading(true);
+    setFailed(false);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
       router.push(redirectTo);
       router.refresh();
+    } catch {
+      setFailed(true);
     } finally {
       setLoading(false);
     }
@@ -30,10 +43,12 @@ export function LogoutButton({
       type="button"
       onClick={handleLogout}
       disabled={loading}
-      className={`inline-flex items-center gap-2 rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50 ${className}`}
+      className={`${baseClassName} ${className}`}
     >
-      <LogOut className="h-4 w-4" />
-      {loading ? "Signing out..." : "Sign out"}
+      <LogOut aria-hidden className="h-4 w-4" />
+      <span aria-live="polite">
+        {loading ? busyLabel : failed ? failedLabel : label}
+      </span>
     </button>
   );
 }

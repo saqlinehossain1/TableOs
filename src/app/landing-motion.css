@@ -1,0 +1,952 @@
+/*
+ * Scroll motion for the landing page only. Every effect follows the scroll
+ * position itself, so it runs backwards on the way up and never holds the page.
+ * The rules outside @supports are the finished, still page.
+ */
+
+/* ---------- The order ticket ---------- */
+.order-ticket {
+  position: relative;
+  max-width: 22.5rem;
+  color: #1c211e;
+}
+
+.order-ticket-head,
+.order-ticket-strip {
+  position: relative;
+  background: var(--ticket-paper);
+  padding: 1rem 1.25rem;
+}
+
+.order-track {
+  --ticket-paper: #fffefa;
+  --ticket-tear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 8'%3E%3Cpath fill='%23fffefa' d='M0 0h16L8 8z'/%3E%3C/svg%3E");
+}
+
+.dark .order-track {
+  --ticket-paper: #f2f0ea;
+  --ticket-tear: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 8'%3E%3Cpath fill='%23f2f0ea' d='M0 0h16L8 8z'/%3E%3C/svg%3E");
+}
+
+.order-ticket-head {
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  border-radius: 6px 6px 0 0;
+}
+
+.order-ticket-strip {
+  display: flex;
+  min-height: 4.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-top: 1px dashed #c9c5b8;
+}
+
+.order-ticket-note {
+  color: #5f665e;
+}
+
+/* The paper stays light in dark mode, so its ink stays dark too. */
+.order-ticket-check {
+  color: #2f5d46;
+}
+
+/*
+ * Only the lowest piece casts a shadow. A drop-shadow filter on the whole moving
+ * ticket, and a gradient for the teeth, each cost a visible stall on first scroll.
+ */
+.order-ticket .is-torn {
+  box-shadow: 0 14px 28px rgb(var(--photo-shade) / 0.2);
+}
+
+.order-ticket .is-torn::after {
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 8px;
+  background: var(--ticket-tear) 0 0 / 16px 8px;
+  content: "";
+}
+
+/* ---------- Still layout: four rooms, one after another ---------- */
+.order-rooms,
+.order-live,
+.order-nav {
+  display: none;
+}
+
+.order-scene {
+  position: relative;
+  isolation: isolate;
+  padding-block: 4.5rem;
+}
+
+.order-scene-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.order-scene-grid {
+  display: grid;
+  gap: 2rem;
+}
+
+.order-aside {
+  max-width: 22.5rem;
+}
+
+.order-scene {
+  background: #1c211e;
+  color: var(--photo-ink);
+}
+
+/* Each room keeps its own tone. The shade is heavy enough for text anywhere. */
+.order-track .is-1 {
+  --tone: 24 22 16;
+}
+
+.order-track .is-2 {
+  --tone: 18 48 34;
+}
+
+.order-track .is-3 {
+  --tone: var(--photo-shade);
+}
+
+.order-track .is-4 {
+  --tone: 20 18 14;
+}
+
+.order-shade {
+  background: rgb(var(--tone) / 0.78);
+}
+
+@media (min-width: 768px) {
+  .order-scene-grid {
+    grid-template-columns: 1fr 22.5rem;
+    align-items: start;
+  }
+
+  .order-snap {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
+/* ---------- Split bill ---------- */
+.split-bill > :first-child {
+  z-index: 1;
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    /* The photo leans in and darkens as it leaves, handing over to the order. */
+    #hero {
+      view-timeline: --hero block;
+    }
+
+    .hero-exit-photo,
+    .hero-exit-dark,
+    .hero-exit-title {
+      animation: heroExitPhoto linear both;
+      animation-timeline: --hero;
+      animation-range: exit 0% exit 100%;
+    }
+
+    .hero-exit-dark {
+      animation-name: heroExitDark;
+    }
+
+    .hero-exit-title {
+      animation-name: heroExitTitle;
+    }
+
+    /* Three shares come out from under the total. */
+    .split-bill {
+      view-timeline: --bill block;
+    }
+
+    .split-bill > :not(:first-child) {
+      animation: billShare linear both;
+      animation-timeline: --bill;
+      animation-range: entry 90% contain 60%;
+      animation-timing-function: var(--ease-out-strong);
+    }
+
+    .split-bill > :nth-child(2) {
+      --from: translate(calc(100% + 0.75rem), -100%);
+    }
+
+    .split-bill > :nth-child(3) {
+      --from: translate(0, -100%);
+    }
+
+    .split-bill > :nth-child(4) {
+      --from: translate(calc(-100% - 0.75rem), -100%);
+    }
+  }
+
+  /* Small screens: nothing is pinned, only the newest strip prints. */
+  @media (prefers-reduced-motion: no-preference) and ((max-width: 1023px) or (max-height: 639px)) {
+    .order-snap .is-new {
+      animation: orderPrint linear both;
+      animation-timeline: view();
+      animation-range: entry 60% cover 38%;
+    }
+  }
+
+  /* Wide screens: the stage stays put while the rooms change around the ticket. */
+  @media (prefers-reduced-motion: no-preference) and (min-width: 1024px) and (min-height: 640px) {
+    .order-track {
+      height: 460svh;
+      view-timeline: --order block;
+    }
+
+    .order-stage {
+      position: sticky;
+      top: 0;
+      height: 100svh;
+      overflow: clip;
+    }
+
+    .order-anim {
+      animation-duration: auto;
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --order;
+      animation-range: contain 0% contain 100%;
+    }
+
+    /* Prepared ahead, so the first pass through the rooms does not stall. */
+    .order-scene,
+    .order-rooms > * {
+      will-change: opacity;
+    }
+
+    .order-copy,
+    .order-aside,
+    .order-live > * {
+      will-change: transform;
+    }
+
+    .order-rooms {
+      display: block;
+    }
+
+    .order-rooms > * {
+      position: absolute;
+      inset: 0;
+    }
+
+    .order-room-2 {
+      animation-name: orderRoom2;
+    }
+
+    .order-room-3 {
+      animation-name: orderRoom3;
+    }
+
+    .order-room-4 {
+      animation-name: orderRoom4;
+    }
+
+    .order-scene {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      align-items: center;
+      padding: 0;
+      animation-name: var(--scene);
+    }
+
+    .order-scene {
+      background: none;
+    }
+
+    /* Text sits on the left, so the photo can open up towards the right. */
+    .order-shade {
+      background: linear-gradient(
+        to right,
+        rgb(var(--tone) / 0.86) 28%,
+        rgb(var(--tone) / 0.5) 62%,
+        rgb(var(--tone) / 0.45)
+      );
+    }
+
+    .order-scene-photo {
+      display: none;
+    }
+
+    .order-scene-grid {
+      grid-template-columns: 1fr 25rem 1fr;
+      align-items: center;
+      gap: 3.5rem;
+    }
+
+    .order-copy,
+    .order-aside {
+      animation-name: var(--copy);
+    }
+
+    .order-aside {
+      grid-column: 3;
+      grid-row: 1;
+    }
+
+    .order-snap {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .order-live {
+      display: block;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      z-index: 5;
+      width: 25rem;
+      max-width: none;
+      margin: -13.25rem 0 0 -12.5rem;
+    }
+
+    .order-live .order-ticket-head {
+      height: 13.5rem;
+      justify-content: space-between;
+      padding: 1.375rem 1.5rem;
+    }
+
+    .order-live .order-ticket-strip {
+      height: 4.5rem;
+      padding: 0 1.5rem;
+    }
+
+    .order-print-1 {
+      animation-name: orderPrint1;
+    }
+
+    .order-print-2 {
+      animation-name: orderPrint2;
+    }
+
+    .order-print-3 {
+      animation-name: orderPrint3;
+    }
+
+    .order-nav {
+      position: absolute;
+      top: 1.75rem;
+      left: 50%;
+      z-index: 6;
+      display: flex;
+      width: calc(26rem + 10px);
+      margin-left: calc(-13rem - 5px);
+      border: 1px solid var(--border-subtle);
+      border-radius: 99px;
+      background: var(--surface);
+      padding: 4px;
+      color: var(--text-primary);
+      font-weight: 500;
+    }
+
+    .order-nav button,
+    .order-marker-labels > span {
+      display: grid;
+      width: 6.5rem;
+      height: 2.75rem;
+      flex: none;
+      cursor: pointer;
+      place-items: center;
+      border-radius: 99px;
+    }
+
+    .order-nav button:focus-visible {
+      z-index: 1;
+      outline-color: var(--text-primary);
+      outline-offset: 5px;
+    }
+
+    .order-marker {
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      width: 6.5rem;
+      overflow: hidden;
+      border-radius: 99px;
+      background: var(--accent-contrast);
+      color: var(--photo-ink);
+      pointer-events: none;
+      animation-name: orderMarker;
+    }
+
+    .order-marker-labels {
+      display: flex;
+      width: 26rem;
+      animation-name: orderMarkerLabels;
+    }
+  }
+}
+
+@keyframes heroExitPhoto {
+  to {
+    transform: scale(1.14);
+  }
+}
+
+@keyframes heroExitDark {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.7;
+  }
+}
+
+@keyframes heroExitTitle {
+  to {
+    transform: translateY(-3rem);
+  }
+}
+
+@keyframes billShare {
+  from {
+    transform: var(--from);
+  }
+}
+
+@keyframes orderPrint {
+  from {
+    transform: translateY(-100%);
+  }
+}
+
+@keyframes orderRoom2 {
+  0%, 13% { opacity: 0; }
+  27%, 100% { opacity: 1; }
+}
+
+@keyframes orderRoom3 {
+  0%, 43% { opacity: 0; }
+  56%, 100% { opacity: 1; }
+}
+
+@keyframes orderRoom4 {
+  0%, 71% { opacity: 0; }
+  85%, 100% { opacity: 1; }
+}
+
+@keyframes orderScene1 {
+  0%, 12% { opacity: 1; }
+  18%, 100% { opacity: 0; }
+}
+
+@keyframes orderScene2 {
+  0%, 23% { opacity: 0; }
+  29%, 43% { opacity: 1; }
+  48%, 100% { opacity: 0; }
+}
+
+@keyframes orderScene3 {
+  0%, 52% { opacity: 0; }
+  57%, 71% { opacity: 1; }
+  76%, 100% { opacity: 0; }
+}
+
+@keyframes orderScene4 {
+  0%, 81% { opacity: 0; }
+  87%, 100% { opacity: 1; }
+}
+
+@keyframes orderCopy1 {
+  0%, 12% { transform: none; }
+  18%, 100% { transform: translateY(-40px); }
+}
+
+@keyframes orderCopy2 {
+  0%, 23% { transform: translateY(40px); }
+  30%, 42% { transform: none; }
+  48%, 100% { transform: translateY(-40px); }
+}
+
+@keyframes orderCopy3 {
+  0%, 52% { transform: translateY(40px); }
+  58%, 70% { transform: none; }
+  76%, 100% { transform: translateY(-40px); }
+}
+
+@keyframes orderCopy4 {
+  0%, 81% { transform: translateY(40px); }
+  88%, 100% { transform: none; }
+}
+
+/* Keyframes cannot read easing from a variable, so the curves are written out here. */
+/* Every strip has the same height, so each waits a whole number of strips up. */
+@keyframes orderPrint1 {
+  0%, 16% { transform: translateY(-100%); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+  30%, 100% { transform: none; }
+}
+
+@keyframes orderPrint2 {
+  0%, 16% { transform: translateY(-200%); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+  30%, 45% { transform: translateY(-100%); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+  58%, 100% { transform: none; }
+}
+
+@keyframes orderPrint3 {
+  0%, 16% { transform: translateY(-300%); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+  30%, 45% { transform: translateY(-200%); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+  58%, 74% { transform: translateY(-100%); animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+  88%, 100% { transform: none; }
+}
+
+/* The labels move exactly opposite to the marker, so they appear to stay still. */
+@keyframes orderMarker {
+  0%, 14% { transform: none; }
+  28%, 43% { transform: translateX(100%); }
+  57%, 72% { transform: translateX(200%); }
+  86%, 100% { transform: translateX(300%); }
+}
+
+@keyframes orderMarkerLabels {
+  0%, 14% { transform: none; }
+  28%, 43% { transform: translateX(-25%); }
+  57%, 72% { transform: translateX(-50%); }
+  86%, 100% { transform: translateX(-75%); }
+}
+
+/* The step buttons need JavaScript, the scrolling does not. */
+@media (scripting: none) {
+  .order-track .order-nav {
+    display: none;
+  }
+}
+
+/* ---------- Floor plan: a hand carries each table to its place ---------- */
+.floor-plan {
+  position: relative;
+  aspect-ratio: 100 / 64;
+  container-type: inline-size;
+  overflow: clip;
+  border-radius: 16px;
+  background:
+    radial-gradient(circle, var(--floor-dot) 1.5px, transparent 1.6px) 0 0 / 24px
+      24px,
+    var(--surface-low);
+  --floor-dot: #cfcabb;
+}
+
+.dark .floor-plan {
+  --floor-dot: #39413b;
+}
+
+.floor-spot,
+.floor-table {
+  position: absolute;
+  top: var(--y);
+  left: var(--x);
+  width: var(--w);
+  height: var(--h);
+  border-radius: var(--r, 12px);
+}
+
+.floor-spot {
+  border: 2px dashed var(--text-muted);
+  opacity: 0.45;
+}
+
+.floor-table {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--border-subtle);
+  background: var(--surface);
+  text-align: center;
+  line-height: 1.3;
+}
+
+.floor-reserved {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  border-radius: 10px;
+  background: var(--surface-container);
+  outline: 2px solid var(--accent-text);
+  place-content: center;
+}
+
+.floor-qr {
+  position: absolute;
+  top: -9px;
+  right: -9px;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--accent-contrast);
+  color: var(--photo-ink);
+  place-items: center;
+}
+
+.floor-table.is-round .floor-qr {
+  top: 0;
+  right: 0;
+}
+
+/* On phones the badge shrinks and moves off the table's name. */
+@media (max-width: 639px) {
+  .floor-qr {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+  }
+
+  .floor-qr svg {
+    width: 12px;
+    height: 12px;
+  }
+
+  .floor-table.is-round .floor-qr {
+    top: auto;
+    right: calc(50% - 10px);
+    bottom: -14px;
+  }
+}
+
+.floor-hand {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  opacity: 0;
+  color: var(--text-primary);
+}
+
+/*
+ * The script adds data-play. "waiting" holds every animation on its first
+ * frame and "playing" lets them run, so without the script the plan is finished.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .floor-plan[data-play] {
+    --floor-move: 620ms;
+  }
+
+  .floor-plan[data-play] .is-carried {
+    z-index: 2;
+    animation: floorCarry var(--floor-move) var(--ease-move) var(--at) both;
+  }
+
+  .floor-plan[data-play] .floor-reserved {
+    animation: floorFade 250ms ease-out 3250ms both;
+  }
+
+  .floor-plan[data-play] .floor-qr {
+    animation: floorPop 250ms var(--ease-out-strong) calc(3500ms + var(--n) * 70ms) both;
+  }
+
+  .floor-plan[data-play] .floor-hand {
+    animation:
+      floorHand 3140ms linear both,
+      floorHandOut 200ms ease-out 3200ms forwards;
+  }
+
+  .floor-plan[data-play="waiting"] * {
+    animation-play-state: paused !important;
+  }
+}
+
+.landing {
+  --ease-move: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+@keyframes floorCarry {
+  from {
+    transform: translate(var(--dx), var(--dy)) rotate(4deg);
+  }
+}
+
+@keyframes floorFade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes floorPop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+
+/* Stops match the start and end of each table's own move (620ms, then 220ms back). */
+@keyframes floorHand {
+  0% { opacity: 1; transform: translate(43cqw, 77cqw); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+  19.75% { transform: translate(23cqw, 21cqw); animation-timing-function: ease-in-out; }
+  26.75% { transform: translate(74.5cqw, 73.5cqw); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+  46.5% { transform: translate(59.5cqw, 17.5cqw); animation-timing-function: ease-in-out; }
+  53.5% { transform: translate(77cqw, 79cqw); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+  73.25% { transform: translate(67cqw, 49cqw); animation-timing-function: ease-in-out; }
+  80.25% { transform: translate(49cqw, 81cqw); animation-timing-function: cubic-bezier(0.77, 0, 0.175, 1); }
+  100% { opacity: 1; transform: translate(19cqw, 49cqw); }
+}
+
+@keyframes floorHandOut {
+  from { opacity: 1; transform: translate(19cqw, 49cqw); }
+  to { opacity: 0; transform: translate(19cqw, 49cqw); }
+}
+
+/* ---------- How it works ---------- */
+.clock-half {
+  position: absolute;
+  inset-block: 0;
+  width: 50%;
+  overflow: hidden;
+}
+
+.clock-half > span {
+  position: absolute;
+  inset-block: 0;
+  width: 200%;
+  border: 5px solid var(--accent-text);
+  border-radius: 50%;
+}
+
+.clock-half.is-first {
+  right: 0;
+}
+
+.clock-half.is-first > span {
+  right: 0;
+  clip-path: inset(0 0 0 50%);
+}
+
+.clock-half.is-second {
+  left: 0;
+}
+
+.clock-half.is-second > span {
+  left: 0;
+  clip-path: inset(0 50% 0 0);
+}
+
+.service-step::before {
+  position: absolute;
+  inset: 0 -0.75rem;
+  z-index: -1;
+  border-radius: 12px;
+  background: var(--surface-container);
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+  content: "";
+}
+
+.service-step[data-current="true"]::before {
+  opacity: 1;
+}
+
+.service-step[data-current="false"] h3 {
+  color: var(--text-muted);
+}
+
+@media (min-width: 640px) {
+  .service-step::before {
+    inset-inline: -1.5rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .service-step::before {
+    transition: none;
+  }
+}
+
+/* ---------- Pricing: one plan in front, two behind it ---------- */
+.plan-stage {
+  grid-template-columns: 1fr 1.12fr 1fr;
+}
+
+.plan-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  margin-block: 2.75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: 20px;
+  background: var(--surface-low);
+  padding: 2rem 2rem 1.75rem;
+  transition: transform 220ms var(--ease-out-strong);
+}
+
+/* The inner padding makes up for the edge that sits under the front plan. */
+.plan-card:first-child {
+  margin-right: -1.75rem;
+  padding-right: 3.75rem;
+}
+
+.plan-card:last-child {
+  margin-left: -1.75rem;
+  padding-left: 3.75rem;
+}
+
+.plan-card.is-featured {
+  z-index: 2;
+  min-height: 34rem;
+  margin-block: 0;
+  border-color: transparent;
+  background: var(--accent-contrast);
+  color: var(--photo-ink);
+  padding: 2.5rem;
+  box-shadow:
+    0 2px 6px rgb(var(--photo-shade) / 0.16),
+    0 36px 64px -16px rgb(var(--photo-shade) / 0.5);
+}
+
+.plan-card > ul {
+  margin-bottom: 2rem;
+}
+
+.plan-price {
+  font-size: var(--type-title);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .plan-card:first-child:hover {
+    transform: translateX(-0.75rem);
+  }
+
+  .plan-card:last-child:hover {
+    transform: translateX(0.75rem);
+  }
+}
+
+.plan-tab {
+  position: relative;
+  min-width: 0;
+  cursor: pointer;
+  border: 1px solid var(--border-subtle);
+  border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  background: var(--surface-low);
+  padding: 0.5rem 0.25rem 0.625rem;
+  text-align: center;
+  user-select: none;
+}
+
+.plan-tab:has(:checked) {
+  background: var(--surface);
+  padding-block: 0.875rem;
+}
+
+.plan-tab.is-featured:has(:checked) {
+  border-color: transparent;
+  background: var(--accent-contrast);
+  color: var(--photo-ink);
+}
+
+.plan-tab:has(:focus-visible) {
+  z-index: 1;
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.plan-panel {
+  display: flex;
+  grid-area: 1 / 1;
+  flex-direction: column;
+  border: 1px solid var(--border-subtle);
+  border-radius: 0 0 20px 20px;
+  background: var(--surface);
+  padding: 1.25rem;
+  opacity: 0;
+  visibility: hidden;
+  box-shadow: 0 24px 40px -20px rgb(var(--photo-shade) / 0.45);
+}
+
+.plan-panel.is-open {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 180ms ease-out;
+}
+
+.plan-panel > :last-child {
+  margin-top: auto;
+}
+
+.plan-panel > ul {
+  margin-bottom: 1.25rem;
+}
+
+.plan-panel.is-featured {
+  border-color: transparent;
+  background: var(--accent-contrast);
+  color: var(--photo-ink);
+}
+
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) and (min-width: 1024px) {
+    .plan-stage {
+      view-timeline: --plans block;
+    }
+
+    /* The two back plans slide out from behind the front one. */
+    .plan-card:not(.is-featured) {
+      animation: planOut linear both;
+      animation-timeline: --plans;
+      animation-range: entry 45% contain 25%;
+      animation-timing-function: var(--ease-out-strong);
+    }
+
+    .plan-card:first-child {
+      --from: 62%;
+    }
+
+    .plan-card:last-child {
+      --from: -62%;
+    }
+  }
+}
+
+/* Moves with translate, so hover can still use transform. */
+@keyframes planOut {
+  from {
+    translate: var(--from) 0;
+    scale: 0.9;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-card,
+  .plan-panel.is-open {
+    transition: none;
+  }
+}
+
+/* Contact: the whole row is the link, and its icon moves towards the words. */
+.contact-row {
+  display: flex;
+  min-height: 5.5rem;
+  align-items: center;
+  gap: 1.25rem;
+  padding-block: 1rem;
+}
+
+.contact-row svg {
+  color: var(--accent-text);
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .contact-row svg {
+    transition: transform 180ms ease-out;
+  }
+
+  .contact-row:hover svg {
+    transform: translateX(6px);
+  }
+}

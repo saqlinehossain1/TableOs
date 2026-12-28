@@ -1,31 +1,19 @@
-import { Check, Crown, Minus } from "lucide-react";
-import { Hind_Siliguri, Tiro_Bangla } from "next/font/google";
+import { Check, Mail, Minus, Phone } from "lucide-react";
 import Link from "next/link";
-import { LandingHero, LandingLogo } from "@/components/landing-hero";
-import { ProductDemo } from "@/components/landing-interactive-showcase";
+import { FloorPlan } from "@/components/landing-floor-plan";
+import { BrandLogo } from "@/components/brand-logo";
+import { LandingPricing } from "@/components/landing-pricing";
+import { LandingHero } from "@/components/landing-hero";
+import { OrderStory } from "@/components/landing-interactive-showcase";
 import {
-  ServiceClock,
+  ServiceTimeline,
   StickyConversionBar,
 } from "@/components/loamwell-scroll";
-import { ThemeToggle } from "@/components/theme-toggle";
 import { getVerifiedSession, resolveRedirectPath } from "@/lib/auth";
+import { CONTACT } from "@/lib/contact";
+import "./landing-motion.css";
 
 export const dynamic = "force-dynamic";
-
-// Both families cover Latin, Bangla and the ৳ sign.
-const tiroBangla = Tiro_Bangla({
-  subsets: ["latin", "bengali"],
-  weight: "400",
-  variable: "--font-tiro",
-  display: "swap",
-});
-
-const hindSiliguri = Hind_Siliguri({
-  subsets: ["latin", "bengali"],
-  weight: ["400", "500", "600"],
-  variable: "--font-hind",
-  display: "swap",
-});
 
 const ALSO_INCLUDED = [
   {
@@ -42,11 +30,11 @@ const ALSO_INCLUDED = [
   },
   {
     name: "Staff PINs",
-    detail: "Waiters and chefs sign in to a shared tablet with four digits.",
+    detail: "Link a phone once, then four digits sign in. The PIN fails on any other phone.",
   },
   {
     name: "Table games",
-    detail: "Two short games keep guests busy while the food cooks.",
+    detail: "Seven short games to play together while the food cooks.",
   },
   {
     name: "Private feedback",
@@ -84,102 +72,24 @@ const COMPARISON_ROWS = [
   { feature: "Daily and monthly sales report", legacy: "Costs extra" },
 ];
 
-const PRICING_TIERS = [
-  {
-    name: "Trial",
-    price: "৳0",
-    cadence: "for 14 days",
-    tables: "Up to 10 tables",
-    featured: false,
-    cta: "Start free trial",
-    features: [
-      "Guest menu in English and বাংলা",
-      "Waiter and kitchen screens",
-      "Floor map and printable QR codes",
-      "Split bill, equally or by item",
-    ],
-  },
-  {
-    name: "Basic",
-    price: "৳1,500",
-    cadence: "a month",
-    tables: "Up to 25 tables",
-    featured: false,
-    cta: "Choose Basic",
-    features: [
-      "Menu with variants and allergens",
-      "Staff PINs and waiter alerts",
-      "Guest Wi-Fi and table games",
-      "Daily and monthly sales summary",
-    ],
-  },
-  {
-    name: "Pro",
-    price: "৳3,500",
-    cadence: "a month",
-    tables: "50 tables and more",
-    featured: true,
-    cta: "Choose Pro",
-    features: [
-      "Everything in Basic",
-      "Full sales report, prints on 80mm paper",
-      "Sold-out control from the kitchen",
-      "Unlimited waiter, chef and manager PINs",
-      "Private feedback and Google review link",
-      "Priority onboarding",
-    ],
-  },
-];
-
 const SECTION = "mx-auto w-full max-w-7xl px-5 sm:px-8";
-
-function FloorMap() {
-  const table =
-    "flex aspect-square flex-col items-center justify-center border-2 text-center";
-  return (
-    <div className="grid grid-cols-3 gap-4 rounded-2xl bg-(--surface-low) p-5 sm:gap-6 sm:p-8">
-      <div
-        className={`${table} rounded-xl border-amber-600 bg-(--surface) dark:border-amber-400`}
-      >
-        <Crown
-          aria-hidden
-          className="h-5 w-5 text-amber-700 dark:text-amber-300"
-        />
-        <span className="font-semibold">VIP-1</span>
-        <span className="type-small text-(--text-muted)">8 seats</span>
-      </div>
-      <div
-        className={`${table} rounded-full border-(--border-subtle) bg-(--surface)`}
-      >
-        <span className="font-semibold">Table 1</span>
-        <span className="type-small text-(--text-muted)">2 seats</span>
-      </div>
-      <div
-        className={`${table} rounded-xl border-(--accent-text) bg-(--surface-container)`}
-      >
-        <span className="font-semibold">Table 4</span>
-        <span className="type-small">Reserved</span>
-      </div>
-    </div>
-  );
-}
 
 function SplitBill() {
   return (
-    <dl className="rounded-2xl border border-(--border-subtle) bg-(--surface) p-5 tabular-nums sm:p-8">
+    <dl className="split-bill grid grid-cols-3 gap-3 tabular-nums">
+      <div className="relative col-span-3 flex flex-wrap items-center justify-between gap-x-4 rounded-2xl bg-(--accent-contrast) p-5 font-semibold text-[#F6F5F1] sm:p-8">
+        <dt>Bill for the table</dt>
+        <dd className="text-[length:var(--type-title)] leading-tight">৳1,250</dd>
+      </div>
       {["Rafi", "Nadia", "Tanvir"].map((name, index) => (
         <div
           key={name}
-          className="flex items-center justify-between gap-4 border-b border-(--border-subtle) py-3 first:pt-0"
+          className="rounded-2xl border border-(--border-subtle) bg-(--surface) p-4 sm:p-6"
         >
-          <dt>{name}</dt>
-          <dd>{index === 2 ? "৳416" : "৳417"}</dd>
+          <dt className="text-(--text-muted)">{name}</dt>
+          <dd className="mt-1 font-semibold">{index === 2 ? "৳416" : "৳417"}</dd>
         </div>
       ))}
-      <div className="flex items-center justify-between gap-4 pt-4 font-semibold">
-        <dt>Bill for the table</dt>
-        <dd>৳1,250</dd>
-      </div>
     </dl>
   );
 }
@@ -197,7 +107,7 @@ export default async function HomePage() {
 
   return (
     <div
-      className={`landing ${tiroBangla.variable} ${hindSiliguri.variable} flex min-h-dvh flex-col`}
+      className="landing flex min-h-dvh flex-col"
     >
       <a
         href="#main"
@@ -209,16 +119,18 @@ export default async function HomePage() {
       <main id="main" className="flex-1">
         <LandingHero dashboardHref={dashboardHref} />
 
-        <section id="demo" className={`${SECTION} py-20 md:py-28`}>
-          <h2 className="type-title mb-8 max-w-[24ch]">
-            Follow one order across the room
-          </h2>
-          <ProductDemo />
+        <section id="demo">
+          <div className={`${SECTION} pb-12 pt-20 md:pt-28 lg:pb-6`}>
+            <h2 className="type-title max-w-[18ch]">
+              Follow one order across the room
+            </h2>
+          </div>
+          <OrderStory />
         </section>
 
         <section
           id="platform"
-          className="scroll-mt-4 border-t border-(--border-subtle) py-20 md:py-32"
+          className="scroll-mt-4 py-20 md:py-32"
         >
           <div className={SECTION}>
             <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-16">
@@ -230,7 +142,7 @@ export default async function HomePage() {
                 </p>
               </div>
               <div className="lg:col-span-7">
-                <FloorMap />
+                <FloorPlan />
               </div>
             </div>
 
@@ -261,35 +173,16 @@ export default async function HomePage() {
           </div>
         </section>
 
+        {/* The kitchen's dark tone in both themes, so the section reads its dark tokens. */}
         <section
           id="how-it-works"
-          className="scroll-mt-4 bg-(--surface-low) py-20 md:py-28"
+          className="dark scroll-mt-4 bg-[#1C211E] py-20 text-(--text-primary) md:py-28"
         >
-          <div
-            className={`${SECTION} grid items-start gap-12 lg:grid-cols-12 lg:gap-16`}
-          >
-            <div className="lg:sticky lg:top-16 lg:col-span-5">
-              <h2 className="type-title mb-8 max-w-[18ch]">
-                Fifteen minutes, from scan to settled bill
-              </h2>
-              <ServiceClock targetId="how-it-works" />
-            </div>
-            <ol className="lg:col-span-7">
-              {STEPS.map((item) => (
-                <li
-                  key={item.title}
-                  className="border-t border-[#C9C5B8] py-8 dark:border-[#3A433D]"
-                >
-                  <p className="type-small font-semibold text-(--accent-text)">
-                    {item.time}
-                  </p>
-                  <h3 className="mt-2 font-semibold">{item.title}</h3>
-                  <p className="mt-2 max-w-[56ch] text-(--text-muted)">
-                    {item.detail}
-                  </p>
-                </li>
-              ))}
-            </ol>
+          <div className={SECTION}>
+            <ServiceTimeline
+              title="Fifteen minutes, from scan to settled bill"
+              steps={STEPS}
+            />
           </div>
         </section>
 
@@ -350,54 +243,62 @@ export default async function HomePage() {
 
         <section
           id="pricing"
-          className="scroll-mt-4 border-t border-(--border-subtle) py-20 md:py-28"
+          className="scroll-mt-4 overflow-x-clip border-t border-(--border-subtle) py-10 md:py-28"
         >
           <div className={SECTION}>
             <h2 className="type-title max-w-[24ch]">
               Start free, then pay by the size of your floor
             </h2>
-            <div className="mt-10 grid gap-10 lg:grid-cols-3 lg:gap-0">
-              {PRICING_TIERS.map((tier) => (
-                <div
-                  key={tier.name}
-                  className={`flex flex-col lg:p-8 ${
-                    tier.featured
-                      ? "rounded-2xl border border-(--accent-text) bg-(--surface) p-6"
-                      : "border-t border-(--border-subtle) pt-6"
-                  }`}
-                >
-                  <h3 className="font-semibold">{tier.name}</h3>
-                  <p className="mt-3 flex flex-wrap items-baseline gap-x-2">
-                    <span className="text-[length:var(--type-title)] font-semibold leading-tight tabular-nums">
-                      {tier.price}
-                    </span>
-                    <span className="text-(--text-muted)">{tier.cadence}</span>
-                  </p>
-                  <p className="mt-2 font-medium">{tier.tables}</p>
-                  <ul className="mb-8 mt-6 space-y-3">
-                    {tier.features.map((feature) => (
-                      <li key={feature} className="flex items-start gap-3">
-                        <Check
-                          aria-hidden
-                          className="mt-1 h-5 w-5 shrink-0 text-(--accent-text)"
-                        />
-                        {feature}
-                      </li>
-                    ))}
-                  </ul>
-                  <Link
-                    href="/register"
-                    className={
-                      tier.featured
-                        ? "landing-button mt-auto"
-                        : "mt-auto inline-flex min-h-13 items-center justify-center rounded-[10px] border border-(--text-muted) px-6 font-semibold hover:bg-(--surface-low)"
-                    }
-                  >
-                    {tier.cta}
-                  </Link>
-                </div>
-              ))}
+            <LandingPricing />
+          </div>
+        </section>
+
+        <section
+          id="contact"
+          className="scroll-mt-4 border-t border-(--border-subtle) py-20 md:py-28"
+        >
+          <div
+            className={`${SECTION} grid gap-8 lg:grid-cols-12 lg:items-center lg:gap-16`}
+          >
+            <div className="lg:col-span-5">
+              <h2 className="type-title max-w-[20ch]">
+                Ask us before you sign up
+              </h2>
+              <p className="mt-4 max-w-[46ch] text-(--text-muted)">
+                Tell us how many tables you have and how you take orders now. We
+                will tell you which plan fits.
+              </p>
             </div>
+            <ul className="border-b border-(--border-subtle) lg:col-span-7">
+              <li className="border-t border-(--border-subtle)">
+                <a href={CONTACT.phoneHref} className="contact-row">
+                  <Phone aria-hidden className="h-6 w-6 shrink-0" />
+                  <span className="min-w-0">
+                    <span className="type-small block text-(--text-muted)">
+                      Call us
+                    </span>
+                    <span className="type-title block tabular-nums">
+                      {CONTACT.phone}
+                    </span>
+                  </span>
+                </a>
+              </li>
+              {CONTACT.emails.map((email) => (
+                <li key={email} className="border-t border-(--border-subtle)">
+                  <a href={`mailto:${email}`} className="contact-row">
+                    <Mail aria-hidden className="h-6 w-6 shrink-0" />
+                    <span className="min-w-0">
+                      <span className="type-small block text-(--text-muted)">
+                        Write to us
+                      </span>
+                      <span className="block font-semibold wrap-anywhere">
+                        {email}
+                      </span>
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 
@@ -429,7 +330,7 @@ export default async function HomePage() {
         <div
           className={`${SECTION} flex flex-col gap-6 py-10 sm:flex-row sm:items-center sm:justify-between`}
         >
-          <LandingLogo />
+          <BrandLogo />
           <div className="type-small flex flex-wrap items-center gap-x-6 gap-y-2 font-medium">
             <Link
               href="/login"
@@ -443,7 +344,18 @@ export default async function HomePage() {
             >
               Staff login
             </Link>
-            <ThemeToggle className="h-11 w-11" />
+            <Link
+              href="/privacy"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center underline-offset-4 hover:underline"
+            >
+              Privacy
+            </Link>
+            <Link
+              href="/terms"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center underline-offset-4 hover:underline"
+            >
+              Terms
+            </Link>
           </div>
         </div>
       </footer>

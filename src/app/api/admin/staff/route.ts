@@ -4,6 +4,8 @@ import { getDb } from "@/db";
 import { staffMembers } from "@/db/schema";
 import { getVerifiedSession, hashSecret, verifySecret } from "@/lib/auth";
 import { decryptText, encryptText } from "@/lib/crypto";
+import { mayManagePerson } from "@/lib/owner-only";
+import { readJson } from "@/lib/read-json";
 import { createStaffSchema } from "@/lib/validation";
 
 function requireActiveAdminSession(
@@ -49,7 +51,10 @@ export async function GET() {
       role: row.role,
       isActive: row.isActive,
       hasPin: Boolean(row.pinHash),
-      pin: row.pinEncrypted ? decryptText(row.pinEncrypted) : null,
+      pin:
+        row.pinEncrypted && mayManagePerson(auth.session.staff.role, row.role)
+          ? decryptText(row.pinEncrypted)
+          : null,
       createdAt: row.createdAt,
     })),
   });
@@ -63,7 +68,7 @@ export async function POST(request: Request) {
 
   let body: unknown;
   try {
-    body = await request.json();
+    body = await readJson(request);
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
@@ -77,6 +82,12 @@ export async function POST(request: Request) {
   }
 
   const { name, role, pin } = parsed.data;
+  if (!mayManagePerson(auth.session.staff.role, role)) {
+    return NextResponse.json(
+      { error: "Only the owner can add a manager." },
+      { status: 403 },
+    );
+  }
   const db = getDb();
 
   // Ensure 4-digit PIN is unique within this restaurant so PIN login maps unambiguously.

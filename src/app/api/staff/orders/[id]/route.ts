@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
@@ -7,7 +7,9 @@ import {
   canRolePerformOrderAction,
   canTransitionOrderStatus,
 } from "@/lib/order-workflow";
+import { readJson } from "@/lib/read-json";
 import { requireActiveRestaurantStaff } from "@/lib/staff-guard";
+import { lockTableSession } from "@/lib/table-session";
 import { staffOrderActionSchema } from "@/lib/validation";
 
 const uuidSchema = z.string().uuid();
@@ -31,7 +33,7 @@ export async function PATCH(
 
   let body: unknown;
   try {
-    body = await request.json();
+    body = await readJson(request);
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
@@ -56,12 +58,21 @@ export async function PATCH(
   const restaurantId = auth.session.restaurant.id;
 
   const result = await db.transaction(async (tx) => {
-    const [existing] = await tx
-      .select()
+    const thisOrder = and(
+      eq(orders.id, id),
+      eq(orders.restaurantId, restaurantId),
+    );
+    const [found] = await tx
+      .select({ sessionId: orders.tableSessionId })
       .from(orders)
-      .where(and(eq(orders.id, id), eq(orders.restaurantId, restaurantId)))
-      .limit(1);
+      .where(thisOrder);
+    if (!found) {
+      return { error: "Order not found", status: 404 as const };
+    }
 
+    // Read again under the lock: someone may have just changed this order.
+    await lockTableSession(tx, found.sessionId, restaurantId);
+    const [existing] = await tx.select().from(orders).where(thisOrder);
     if (!existing) {
       return { error: "Order not found", status: 404 as const };
     }
@@ -88,14 +99,16 @@ export async function PATCH(
       await tx
         .update(tableSessions)
         .set({
-          status: "CONFIRMED_ACTIVE",
+          // A guest who already asked for the bill keeps that status.
+          status: sql`case when ${tableSessions.status} = 'OPEN_UNVERIFIED'
+            then 'CONFIRMED_ACTIVE' else ${tableSessions.status} end`,
           confirmedByStaffId: auth.session.staff.id,
         })
         .where(
           and(
             eq(tableSessions.id, existing.tableSessionId),
             eq(tableSessions.restaurantId, restaurantId),
-            eq(tableSessions.status, "OPEN_UNVERIFIED"),
+            isNull(tableSessions.confirmedByStaffId),
           ),
         );
     } else if (targetStatus === "READY") {
@@ -105,7 +118,7 @@ export async function PATCH(
     const [updated] = await tx
       .update(orders)
       .set(updateValues)
-      .where(and(eq(orders.id, id), eq(orders.restaurantId, restaurantId)))
+      .where(thisOrder)
       .returning();
 
     return { order: updated };

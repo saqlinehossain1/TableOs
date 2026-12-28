@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { waiterCalls } from "@/db/schema";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { readJson } from "@/lib/read-json";
 import { verifyActiveGuestSession } from "@/lib/table-session";
 import { getClientIp } from "@/lib/utils";
 import { guestWaiterCallSchema } from "@/lib/validation";
@@ -9,7 +10,7 @@ import { guestWaiterCallSchema } from "@/lib/validation";
 export async function POST(request: Request) {
   let body: unknown;
   try {
-    body = await request.json();
+    body = await readJson(request);
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }

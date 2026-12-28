@@ -21,6 +21,7 @@ export async function GET() {
       subscriptionPlan: restaurants.subscriptionPlan,
       subscriptionStatus: restaurants.subscriptionStatus,
       maxTables: restaurants.maxTables,
+      planEndsAt: restaurants.planEndsAt,
       createdAt: restaurants.createdAt,
       ownerName: accounts.fullName,
       ownerEmail: accounts.email,

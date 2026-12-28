@@ -5,7 +5,7 @@ import { getVerifiedSession, resolveRedirectPath } from "@/lib/auth";
 import { getKitchenBoardData } from "@/lib/staff-board-data";
 
 export const metadata: Metadata = {
-  title: "Kitchen KDS",
+  title: "Kitchen",
 };
 
 export const dynamic = "force-dynamic";

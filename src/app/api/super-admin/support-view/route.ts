@@ -2,8 +2,10 @@ import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { auditLogs, restaurants, staffMembers } from "@/db/schema";
+import { accounts, auditLogs, restaurants, staffMembers } from "@/db/schema";
 import { getVerifiedSession, setSessionCookie } from "@/lib/auth";
+import { effectiveStatus } from "@/lib/plans";
+import { readJson } from "@/lib/read-json";
 
 const bodySchema = z.object({
   restaurantId: z.string().uuid(),
@@ -17,7 +19,7 @@ export async function POST(request: Request) {
 
   let body: unknown;
   try {
-    body = await request.json();
+    body = await readJson(request);
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
@@ -38,7 +40,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
   }
 
-  if (restaurant.subscriptionStatus !== "ACTIVE") {
+  if (effectiveStatus(restaurant) !== "ACTIVE") {
     return NextResponse.json(
       {
         error:
@@ -64,6 +66,11 @@ export async function POST(request: Request) {
     )
     .limit(1);
 
+  const [admin] = await db
+    .select({ passwordHash: accounts.passwordHash })
+    .from(accounts)
+    .where(eq(accounts.id, session.account.id));
+
   const ownerAccountId = ownerStaff?.accountId || restaurant.ownerAccountId;
 
   await db.insert(auditLogs).values({
@@ -86,7 +93,7 @@ export async function POST(request: Request) {
     name: `${ownerStaff?.name || "Owner"} (Support View)`,
     impersonatedByAccountId: session.account.id,
     impersonatorName: session.account.fullName,
-  });
+  }, admin.passwordHash);
 
   return NextResponse.json({ redirectTo: "/admin" });
 }

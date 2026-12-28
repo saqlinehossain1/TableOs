@@ -45,22 +45,27 @@ describe("Step 5 guest billing, Wi-Fi unlock, and reviews", () => {
     process.env.AUTH_SECRET =
       process.env.AUTH_SECRET || "tableos_unit_test_secret_key_1234";
     const encrypted = encryptText("SpicePass@2026");
+    const visit = (status: string, confirmedByStaffId: string | null = "staff") => ({
+      status,
+      confirmedByStaffId,
+    });
 
-    expect(isSessionWifiUnlocked("OPEN_UNVERIFIED")).toBe(false);
-    expect(isSessionWifiUnlocked("CLOSED")).toBe(false);
-    expect(isSessionWifiUnlocked("CONFIRMED_ACTIVE")).toBe(true);
-    expect(isSessionWifiUnlocked("PAYMENT_REQUESTED")).toBe(true);
+    expect(isSessionWifiUnlocked(visit("OPEN_UNVERIFIED", null))).toBe(false);
+    expect(isSessionWifiUnlocked(visit("CLOSED"))).toBe(false);
+    expect(isSessionWifiUnlocked(visit("CONFIRMED_ACTIVE"))).toBe(true);
+    expect(isSessionWifiUnlocked(visit("PAYMENT_REQUESTED"))).toBe(true);
+    expect(isSessionWifiUnlocked(visit("PAYMENT_REQUESTED", null))).toBe(false);
 
-    const locked = resolveGuestWifi("OPEN_UNVERIFIED", "SpiceGuest", encrypted);
+    const locked = resolveGuestWifi(visit("OPEN_UNVERIFIED", null), "SpiceGuest", encrypted);
     expect(locked.configured).toBe(true);
     expect(locked.unlocked).toBe(false);
     expect(locked.password).toBeNull();
 
-    const closed = resolveGuestWifi("CLOSED", "SpiceGuest", encrypted);
+    const closed = resolveGuestWifi(visit("CLOSED"), "SpiceGuest", encrypted);
     expect(closed.unlocked).toBe(false);
     expect(closed.password).toBeNull();
 
-    const unlocked = resolveGuestWifi("CONFIRMED_ACTIVE", "SpiceGuest", encrypted);
+    const unlocked = resolveGuestWifi(visit("CONFIRMED_ACTIVE"), "SpiceGuest", encrypted);
     expect(unlocked.unlocked).toBe(true);
     expect(unlocked.ssid).toBe("SpiceGuest");
     expect(unlocked.password).toBe("SpicePass@2026");

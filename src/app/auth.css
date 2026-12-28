@@ -1,0 +1,220 @@
+/* Sign in, register and account status: a restaurant photo beside or behind the form. */
+.auth-shell {
+  position: relative;
+  isolation: isolate;
+}
+
+.auth-photo {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 17rem;
+  overflow: hidden;
+  background: rgb(var(--photo-shade));
+  color: var(--photo-ink);
+}
+
+/* Larger than its frame, so leaning never shows an edge. */
+.auth-photo-lean {
+  position: absolute;
+  inset: -16px;
+}
+
+.auth-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to bottom,
+    rgb(var(--photo-shade) / 0.72) 3.75rem,
+    rgb(var(--photo-shade) / 0.2) 7.5rem
+  );
+}
+
+.auth-scene {
+  display: none;
+}
+
+.auth-side {
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+}
+
+.auth-head {
+  display: flex;
+  width: 100%;
+  max-width: 34rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline: auto;
+  padding: 0.75rem 1rem 0;
+  color: var(--photo-ink);
+}
+
+.auth-head .ui-button {
+  border-color: rgb(246 245 241 / 0.55);
+  background: rgb(var(--photo-shade) / 0.72);
+  color: var(--photo-ink);
+}
+
+.auth-sheet {
+  width: 100%;
+  max-width: 34rem;
+  flex: 1;
+  margin: 4.5rem auto 0;
+  border-radius: 24px 24px 0 0;
+  background: var(--bg-warm);
+  padding: 1.75rem 1.25rem calc(2.5rem + env(safe-area-inset-bottom));
+}
+
+/* Short forms leave room for more of the photo. */
+@media (max-width: 639px) and (min-height: 700px) {
+  .auth-shell:is([data-scene="login"], [data-scene="status"]) .auth-photo {
+    height: 23rem;
+  }
+
+  .auth-shell:is([data-scene="login"], [data-scene="status"]) .auth-sheet {
+    margin-top: 24svh;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .auth-photo {
+    position: fixed;
+    height: 100%;
+  }
+
+  .auth-sheet {
+    flex: none;
+    margin-block: 5rem 3rem;
+    border-radius: 24px;
+    padding: 2.25rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .auth-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(30rem, 1fr);
+  }
+
+  .auth-photo {
+    position: sticky;
+    top: 0;
+    height: 100dvh;
+  }
+
+  .auth-shade {
+    background: linear-gradient(
+      to bottom,
+      rgb(var(--photo-shade) / 0.15) 40%,
+      rgb(var(--photo-shade) / 0.88)
+    );
+  }
+
+  .auth-scene {
+    position: absolute;
+    inset: auto 3rem 3rem;
+    display: grid;
+    gap: 2rem;
+    justify-items: start;
+  }
+
+  .auth-head {
+    padding-top: 1.5rem;
+    color: inherit;
+  }
+
+  .auth-head .ui-button {
+    border-color: var(--border-control);
+    background: var(--surface);
+    color: var(--text-primary);
+  }
+
+  .auth-sheet {
+    display: flex;
+    margin-top: 0;
+    flex-direction: column;
+    justify-content: center;
+    background: none;
+  }
+}
+
+/* The same paper as the ticket on the landing page. */
+.auth-ticket {
+  width: 17rem;
+  border-radius: 4px;
+  background: #fffefa;
+  padding: 1rem 1.25rem;
+  color: #1c211e;
+  line-height: 1.75;
+}
+
+.auth-ticket-done {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+  border-top: 1px dashed #c9c5b8;
+  padding-top: 0.5rem;
+  color: #2f5d46;
+}
+
+@media (max-height: 640px) {
+  .auth-ticket {
+    display: none;
+  }
+}
+
+/* One moment as the page opens, then it is still. */
+@media (prefers-reduced-motion: no-preference) {
+  .auth-photo-lean {
+    translate: var(--lean-x, 0) var(--lean-y, 0);
+    transition: translate 500ms var(--ease-out-strong);
+  }
+
+  .auth-photo-image {
+    animation: authSettle 4.5s cubic-bezier(0.22, 0.6, 0.3, 1) both;
+  }
+
+  .auth-sheet {
+    animation: authRise 520ms var(--ease-out-strong) both;
+  }
+
+  .auth-ticket {
+    animation: authPrint 1.5s steps(5, end) 500ms both;
+  }
+
+  .auth-ticket-done svg {
+    animation: authStamp 320ms var(--ease-out-strong) 2.1s both;
+  }
+}
+
+@keyframes authSettle {
+  from {
+    transform: scale(1.14);
+  }
+}
+
+@keyframes authRise {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
+  }
+}
+
+@keyframes authPrint {
+  from {
+    clip-path: inset(0 0 100%);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes authStamp {
+  from {
+    opacity: 0;
+    transform: scale(1.8);
+  }
+}

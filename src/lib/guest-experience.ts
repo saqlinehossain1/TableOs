@@ -1,5 +1,7 @@
 import { decryptText } from "./crypto";
 
+export { splitAmountEqually } from "./bill-split";
+
 export type BillOrderInput = {
   status: string;
   subtotal: string | number;
@@ -20,6 +22,8 @@ export type SessionBillSummary = {
   pendingRequestedAmount: number;
   remainingDue: number;
   availableToRequest: number;
+  /** Paid for food that was cancelled later, so the guest gets it back. */
+  refundDue: number;
   activeOrderCount: number;
   isFullyPaid: boolean;
 };
@@ -76,42 +80,27 @@ export function calculateSessionBill(
     pendingRequestedAmount,
     remainingDue,
     availableToRequest,
+    refundDue: roundMoney(Math.max(0, paidAmount - totalAmount)),
     activeOrderCount: billableOrders.length,
     isFullyPaid: totalAmount > 0 && remainingDue <= 0.01,
   };
 }
 
-export function splitAmountEqually(
-  totalAmount: number,
-  peopleCount: number,
-): number[] {
-  const safePeople = Math.max(1, Math.min(20, Math.floor(peopleCount)));
-  const safeTotal = Math.max(0, roundMoney(totalAmount));
-  const baseShare = Math.floor((safeTotal / safePeople) * 100) / 100;
-  const shares = Array.from({ length: safePeople }, () => baseShare);
-  const distributed = roundMoney(baseShare * safePeople);
-  const remainder = roundMoney(safeTotal - distributed);
-  if (remainder > 0 && shares.length > 0) {
-    shares[0] = roundMoney(shares[0] + remainder);
-  }
-  return shares;
-}
+type WifiSession = { status: string; confirmedByStaffId: string | null };
 
-export function isSessionWifiUnlocked(sessionStatus: string): boolean {
-  return (
-    sessionStatus === "CONFIRMED_ACTIVE" ||
-    sessionStatus === "PAYMENT_REQUESTED"
-  );
+/** The status alone is not enough: asking for the bill changes it too. */
+export function isSessionWifiUnlocked(session: WifiSession): boolean {
+  return session.status !== "CLOSED" && session.confirmedByStaffId !== null;
 }
 
 export function resolveGuestWifi(
-  sessionStatus: string,
+  session: WifiSession,
   wifiSsid: string | null | undefined,
   wifiPasswordEnc: string | null | undefined,
 ): GuestWifiPayload {
   const cleanSsid = wifiSsid?.trim() || null;
   const configured = Boolean(cleanSsid || wifiPasswordEnc);
-  const unlocked = isSessionWifiUnlocked(sessionStatus);
+  const unlocked = isSessionWifiUnlocked(session);
 
   if (!configured || !unlocked) {
     return {

@@ -3,14 +3,24 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { accounts, restaurants, staffMembers } from "@/db/schema";
 import { setSessionCookie, verifySecret } from "@/lib/auth";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { effectiveStatus } from "@/lib/plans";
+import { readJson } from "@/lib/read-json";
+import { checkSharedLimit, refundSharedLimit } from "@/lib/shared-limit";
 import { getClientIp } from "@/lib/utils";
 import { loginSchema } from "@/lib/validation";
+
+/**
+ * The hash of a random word nobody knows. An unknown email is checked against
+ * it, because a quick answer would tell which emails have an account.
+ */
+const NOBODY = "$2b$10$BwrllNxKTP5wOIY6qI7GzOP9vwcFEQRLkeTybpHCY1eNNW3Rjg7hy";
+
+const WINDOW_MS = 15 * 60 * 1000;
 
 export async function POST(request: Request) {
   let body: unknown;
   try {
-    body = await request.json();
+    body = await readJson(request);
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
@@ -25,8 +35,15 @@ export async function POST(request: Request) {
 
   const { email, password } = parsed.data;
   const ip = getClientIp(request.headers);
-  const rate = checkRateLimit(`login:${ip}:${email}`, 10, 15 * 60 * 1000);
-  if (!rate.allowed) {
+  // One place may try 10 times. All places together may try 30 times, since
+  // someone who guesses can come from many addresses.
+  const limits = [
+    { name: `login:${ip}:${email}`, max: 10 },
+    { name: `login:${email}`, max: 30 },
+  ];
+  for (const { name, max } of limits) {
+    const rate = await checkSharedLimit(name, max, WINDOW_MS);
+    if (rate.allowed) continue;
     return NextResponse.json(
       { error: `Too many login attempts. Retry in ${rate.retryAfterSeconds}s.` },
       { status: 429 },
@@ -40,20 +57,15 @@ export async function POST(request: Request) {
     .where(eq(accounts.email, email))
     .limit(1);
 
-  if (!account || !account.isActive) {
+  const passwordValid = await verifySecret(password, account?.passwordHash ?? NOBODY);
+  if (!account?.isActive || !passwordValid) {
     return NextResponse.json(
       { error: "Invalid email or password." },
       { status: 401 },
     );
   }
 
-  const passwordValid = await verifySecret(password, account.passwordHash);
-  if (!passwordValid) {
-    return NextResponse.json(
-      { error: "Invalid email or password." },
-      { status: 401 },
-    );
-  }
+  await Promise.all(limits.map(({ name }) => refundSharedLimit(name)));
 
   if (account.globalRole === "SUPER_ADMIN") {
     await setSessionCookie({
@@ -61,7 +73,7 @@ export async function POST(request: Request) {
       accountId: account.id,
       globalRole: "SUPER_ADMIN",
       name: account.fullName,
-    });
+    }, account.passwordHash);
     return NextResponse.json({ ok: true, redirectTo: "/super-admin" });
   }
 
@@ -72,6 +84,7 @@ export async function POST(request: Request) {
       staffActive: staffMembers.isActive,
       restaurantId: restaurants.id,
       subscriptionStatus: restaurants.subscriptionStatus,
+      planEndsAt: restaurants.planEndsAt,
     })
     .from(staffMembers)
     .innerJoin(restaurants, eq(staffMembers.restaurantId, restaurants.id))
@@ -93,15 +106,16 @@ export async function POST(request: Request) {
     globalRole: "USER",
     restaurantRole: membership.staffRole,
     name: account.fullName,
-  });
+  }, account.passwordHash);
 
+  const status = effectiveStatus(membership);
   let redirectTo = "/admin";
   if (
-    membership.subscriptionStatus === "PENDING_APPROVAL" ||
-    membership.subscriptionStatus === "REJECTED"
+    status === "PENDING_APPROVAL" ||
+    status === "REJECTED"
   ) {
     redirectTo = "/pending-approval";
-  } else if (membership.subscriptionStatus === "SUSPENDED") {
+  } else if (status === "SUSPENDED") {
     redirectTo = "/suspended";
   } else if (membership.staffRole === "KITCHEN") {
     redirectTo = "/kitchen";

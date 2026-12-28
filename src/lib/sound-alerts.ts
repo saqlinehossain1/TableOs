@@ -27,6 +27,8 @@ export function playAlertChime(kind: "waiter" | "kitchen") {
       osc.start(start);
       osc.stop(start + 0.3);
     });
+    // Free it, since a shift can sound hundreds of alerts.
+    setTimeout(() => void ctx.close(), 1_000);
   } catch {
     // Ignore autoplay restrictions before user interaction.
   }

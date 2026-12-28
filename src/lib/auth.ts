@@ -1,11 +1,19 @@
+import { createHmac } from "crypto";
 import bcrypt from "bcryptjs";
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { getDb } from "@/db";
-import { accounts, restaurants, staffMembers } from "@/db/schema";
+import {
+  accounts,
+  restaurants,
+  signedOutSessions,
+  staffDevices,
+  staffMembers,
+} from "@/db/schema";
+import { effectiveStatus } from "./plans";
 import {
   SESSION_COOKIE_NAME,
-  SESSION_MAX_AGE_SECONDS,
+  sessionMaxAge,
   signSessionToken,
   verifySessionToken,
   type SessionPayload,
@@ -49,12 +57,27 @@ export type VerifiedSession =
         subscriptionPlan: "TRIAL" | "BASIC" | "PRO";
         subscriptionStatus: SubscriptionStatus;
         maxTables: number;
+        planEndsAt: Date | null;
+        /** The plan ran out, which reads as SUSPENDED until it is paid. */
+        planOver: boolean;
       };
       supportSession?: {
         impersonatedByAccountId: string;
         impersonatorName: string;
       };
     };
+
+function planState(row: {
+  subscriptionStatus: SubscriptionStatus;
+  planEndsAt: Date | null;
+}) {
+  const subscriptionStatus = effectiveStatus(row);
+  return {
+    subscriptionStatus,
+    planEndsAt: row.planEndsAt,
+    planOver: subscriptionStatus !== row.subscriptionStatus,
+  };
+}
 
 export async function hashSecret(value: string): Promise<string> {
   return bcrypt.hash(value, 10);
@@ -67,15 +90,49 @@ export async function verifySecret(
   return bcrypt.compare(value, hash);
 }
 
-export async function setSessionCookie(payload: SessionPayload): Promise<void> {
-  const token = await signSessionToken(payload);
+/**
+ * A short mark of the password or PIN hash. It goes into the session, so a
+ * changed password or PIN ends every session that was opened with the old one.
+ */
+function credentialMark(secretHash: string | null): string {
+  return createHmac("sha256", process.env.AUTH_SECRET ?? "")
+    .update(secretHash ?? "")
+    .digest("base64url")
+    .slice(0, 22);
+}
+
+/** Ends the session of this browser, also for anyone who copied its cookie. */
+export async function endCurrentSession(): Promise<void> {
+  const token = (await cookies()).get(SESSION_COOKIE_NAME)?.value;
+  const payload = token ? await verifySessionToken(token) : null;
+  if (!payload) return;
+  const db = getDb();
+  await db
+    .delete(signedOutSessions)
+    .where(lt(signedOutSessions.expiresAt, new Date()));
+  await db
+    .insert(signedOutSessions)
+    .values({ id: payload.id, expiresAt: payload.expiresAt })
+    .onConflictDoNothing();
+}
+
+/** `secretHash` is the stored hash of the password or PIN that was just used. */
+export async function setSessionCookie(
+  payload: Omit<SessionPayload, "credential">,
+  secretHash: string | null,
+): Promise<void> {
+  await endCurrentSession();
+  const token = await signSessionToken({
+    ...payload,
+    credential: credentialMark(secretHash),
+  });
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE_NAME, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    maxAge: SESSION_MAX_AGE_SECONDS,
+    maxAge: sessionMaxAge(payload.sessionType),
   });
 }
 
@@ -97,21 +154,36 @@ export async function getVerifiedSession(): Promise<VerifiedSession | null> {
   }
 
   const db = getDb();
+  const signedOut = db
+    .select({ id: signedOutSessions.id })
+    .from(signedOutSessions)
+    .where(eq(signedOutSessions.id, payload.id));
 
   if (payload.sessionType === "ACCOUNT" && payload.accountId) {
-    const [account] = await db
-      .select({
-        id: accounts.id,
-        email: accounts.email,
-        fullName: accounts.fullName,
-        globalRole: accounts.globalRole,
-        isActive: accounts.isActive,
-      })
-      .from(accounts)
-      .where(eq(accounts.id, payload.accountId))
-      .limit(1);
+    const [[account], ended] = await Promise.all([
+      db
+        .select({
+          id: accounts.id,
+          email: accounts.email,
+          fullName: accounts.fullName,
+          globalRole: accounts.globalRole,
+          isActive: accounts.isActive,
+          passwordHash: accounts.passwordHash,
+        })
+        .from(accounts)
+        .where(eq(accounts.id, payload.accountId))
+        .limit(1),
+      signedOut,
+    ]);
 
-    if (!account || !account.isActive) {
+    if (!account || !account.isActive || ended.length > 0) {
+      return null;
+    }
+    // In Support View the super admin signed in, and is checked below.
+    if (
+      !payload.impersonatedByAccountId &&
+      payload.credential !== credentialMark(account.passwordHash)
+    ) {
       return null;
     }
 
@@ -137,6 +209,7 @@ export async function getVerifiedSession(): Promise<VerifiedSession | null> {
           fullName: accounts.fullName,
           globalRole: accounts.globalRole,
           isActive: accounts.isActive,
+          passwordHash: accounts.passwordHash,
         })
         .from(accounts)
         .where(eq(accounts.id, payload.impersonatedByAccountId))
@@ -145,7 +218,8 @@ export async function getVerifiedSession(): Promise<VerifiedSession | null> {
       if (
         !superAdmin ||
         !superAdmin.isActive ||
-        superAdmin.globalRole !== "SUPER_ADMIN"
+        superAdmin.globalRole !== "SUPER_ADMIN" ||
+        payload.credential !== credentialMark(superAdmin.passwordHash)
       ) {
         return null;
       }
@@ -172,6 +246,7 @@ export async function getVerifiedSession(): Promise<VerifiedSession | null> {
         subscriptionPlan: restaurants.subscriptionPlan,
         subscriptionStatus: restaurants.subscriptionStatus,
         maxTables: restaurants.maxTables,
+        planEndsAt: restaurants.planEndsAt,
       })
       .from(staffMembers)
       .innerJoin(restaurants, eq(staffMembers.restaurantId, restaurants.id))
@@ -212,8 +287,8 @@ export async function getVerifiedSession(): Promise<VerifiedSession | null> {
         accentColor: membership.accentColor,
         logoUrl: membership.logoUrl,
         subscriptionPlan: membership.subscriptionPlan,
-        subscriptionStatus: membership.subscriptionStatus,
         maxTables: membership.maxTables,
+        ...planState(membership),
       },
       supportSession,
     };
@@ -222,14 +297,16 @@ export async function getVerifiedSession(): Promise<VerifiedSession | null> {
   if (
     payload.sessionType === "STAFF_PIN" &&
     payload.staffId &&
+    payload.deviceId &&
     payload.restaurantId
   ) {
-    const [membership] = await db
+    const pinRow = db
       .select({
         staffId: staffMembers.id,
         staffName: staffMembers.name,
         staffRole: staffMembers.role,
         staffActive: staffMembers.isActive,
+        pinHash: staffMembers.pinHash,
         restaurantId: restaurants.id,
         restaurantName: restaurants.name,
         restaurantSlug: restaurants.slug,
@@ -240,9 +317,23 @@ export async function getVerifiedSession(): Promise<VerifiedSession | null> {
         subscriptionPlan: restaurants.subscriptionPlan,
         subscriptionStatus: restaurants.subscriptionStatus,
         maxTables: restaurants.maxTables,
+        planEndsAt: restaurants.planEndsAt,
       })
       .from(staffMembers)
       .innerJoin(restaurants, eq(staffMembers.restaurantId, restaurants.id))
+      // Taking a phone off the list ends its session at once.
+      .innerJoin(
+        staffDevices,
+        and(
+          eq(staffDevices.id, payload.deviceId),
+          eq(staffDevices.restaurantId, restaurants.id),
+          isNotNull(staffDevices.linkedAt),
+          or(
+            isNull(staffDevices.staffId),
+            eq(staffDevices.staffId, staffMembers.id),
+          ),
+        ),
+      )
       .where(
         and(
           eq(staffMembers.id, payload.staffId),
@@ -250,8 +341,14 @@ export async function getVerifiedSession(): Promise<VerifiedSession | null> {
         ),
       )
       .limit(1);
+    const [[membership], ended] = await Promise.all([pinRow, signedOut]);
 
-    if (!membership || !membership.staffActive) {
+    if (
+      !membership ||
+      !membership.staffActive ||
+      ended.length > 0 ||
+      payload.credential !== credentialMark(membership.pinHash)
+    ) {
       return null;
     }
 
@@ -272,8 +369,8 @@ export async function getVerifiedSession(): Promise<VerifiedSession | null> {
         accentColor: membership.accentColor,
         logoUrl: membership.logoUrl,
         subscriptionPlan: membership.subscriptionPlan,
-        subscriptionStatus: membership.subscriptionStatus,
         maxTables: membership.maxTables,
+        ...planState(membership),
       },
     };
   }

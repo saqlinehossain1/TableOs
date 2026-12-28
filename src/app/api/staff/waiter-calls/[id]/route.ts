@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { waiterCalls } from "@/db/schema";
+import { readJson } from "@/lib/read-json";
 import { requireActiveRestaurantStaff } from "@/lib/staff-guard";
 import { resolveWaiterCallSchema } from "@/lib/validation";
 
@@ -22,7 +23,7 @@ export async function PATCH(
 
   let body: unknown;
   try {
-    body = await request.json();
+    body = await readJson(request);
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }

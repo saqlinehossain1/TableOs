@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { menuCategories, menuItems, menuItemVariants } from "@/db/schema";
 import { requireActiveRestaurantAdmin } from "@/lib/admin-guard";
+import { readJson } from "@/lib/read-json";
 import { createMenuItemSchema } from "@/lib/validation";
 
 export async function GET() {
@@ -44,7 +45,7 @@ export async function POST(request: Request) {
 
   let body: unknown;
   try {
-    body = await request.json();
+    body = await readJson(request, 400_000);
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }

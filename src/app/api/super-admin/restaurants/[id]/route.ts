@@ -3,6 +3,9 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { auditLogs, restaurants } from "@/db/schema";
 import { getVerifiedSession } from "@/lib/auth";
+import { effectiveStatus, isPlanOver, PLANS, trialEnd } from "@/lib/plans";
+import { readJson } from "@/lib/read-json";
+import { isUuid } from "@/lib/utils";
 import { superAdminRestaurantUpdateSchema } from "@/lib/validation";
 
 export async function PATCH(
@@ -15,10 +18,13 @@ export async function PATCH(
   }
 
   const { id } = await context.params;
+  if (!isUuid(id)) {
+    return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+  }
 
   let body: unknown;
   try {
-    body = await request.json();
+    body = await readJson(request);
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
@@ -43,6 +49,28 @@ export async function PATCH(
   }
 
   const updates = parsed.data;
+  const turnsOn =
+    updates.subscriptionStatus === "ACTIVE" &&
+    existing.subscriptionStatus !== "ACTIVE";
+  // The first approval starts the trial. Paid plans start with a confirmed payment.
+  const startsTrial =
+    turnsOn &&
+    existing.subscriptionStatus !== "SUSPENDED" &&
+    existing.planEndsAt === null &&
+    updates.planEndsAt === undefined;
+  const planEndsAt =
+    updates.planEndsAt !== undefined
+      ? updates.planEndsAt && new Date(updates.planEndsAt)
+      : startsTrial
+        ? trialEnd()
+        : existing.planEndsAt;
+  if (turnsOn && isPlanOver(planEndsAt || null)) {
+    return NextResponse.json(
+      { error: "The plan has ended. Set a new end date first." },
+      { status: 409 },
+    );
+  }
+
   const [updated] = await db
     .update(restaurants)
     .set({
@@ -51,10 +79,15 @@ export async function PATCH(
         : {}),
       ...(updates.subscriptionPlan
         ? { subscriptionPlan: updates.subscriptionPlan }
-        : {}),
+        : startsTrial
+          ? { subscriptionPlan: "TRIAL" as const }
+          : {}),
       ...(updates.maxTables !== undefined
         ? { maxTables: updates.maxTables }
-        : {}),
+        : startsTrial
+          ? { maxTables: PLANS[updates.subscriptionPlan ?? "TRIAL"].maxTables }
+          : {}),
+      planEndsAt: planEndsAt || null,
       updatedAt: new Date(),
     })
     .where(eq(restaurants.id, id))
@@ -79,8 +112,16 @@ export async function PATCH(
       nextStatus: updated.subscriptionStatus,
       plan: updated.subscriptionPlan,
       maxTables: updated.maxTables,
+      planEndsAt: updated.planEndsAt?.toISOString() ?? null,
     }),
   });
 
-  return NextResponse.json({ restaurant: updated });
+  const subscriptionStatus = effectiveStatus(updated);
+  return NextResponse.json({
+    restaurant: {
+      ...updated,
+      subscriptionStatus,
+      planOver: subscriptionStatus !== updated.subscriptionStatus,
+    },
+  });
 }

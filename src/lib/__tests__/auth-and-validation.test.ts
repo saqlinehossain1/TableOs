@@ -24,13 +24,11 @@ describe("validation schemas and slugify", () => {
   it("validates 4-digit staff PINs strictly", () => {
     expect(
       staffPinLoginSchema.safeParse({
-        restaurantSlug: "spice-garden",
         pin: "4829",
       }).success,
     ).toBe(true);
     expect(
       staffPinLoginSchema.safeParse({
-        restaurantSlug: "spice-garden",
         pin: "482",
       }).success,
     ).toBe(false);
@@ -66,6 +64,7 @@ describe("JWT session signing and verification", () => {
     const token = await signSessionToken({
       sessionType: "STAFF_PIN",
       staffId: "staff-1",
+      deviceId: "device-1",
       restaurantId: "rest-1",
       restaurantRole: "WAITER",
       name: "Karim",
@@ -76,6 +75,7 @@ describe("JWT session signing and verification", () => {
     expect(verified?.sessionType).toBe("STAFF_PIN");
     expect(verified?.restaurantRole).toBe("WAITER");
     expect(verified?.name).toBe("Karim");
+    expect(verified?.deviceId).toBe("device-1");
   });
 
   it("rejects tampered tokens", async () => {
@@ -127,6 +127,8 @@ describe("resolveRedirectPath", () => {
     logoUrl: null,
     subscriptionPlan: "TRIAL" as const,
     maxTables: 10,
+    planEndsAt: null,
+    planOver: false,
   };
 
   it("routes super admin to /super-admin", () => {

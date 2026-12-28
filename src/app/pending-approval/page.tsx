@@ -1,14 +1,8 @@
-import { Clock, RefreshCw, XCircle } from "lucide-react";
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { LogoutButton } from "@/components/logout-button";
-import { BlurFade } from "@/components/motion-primitives";
-import {
-  BorderBeamCard,
-  MagicCard,
-  ShimmerLink,
-} from "@/components/ui/magic-ui";
+import { AccountStatus } from "@/components/account-status";
 import { getVerifiedSession, resolveRedirectPath } from "@/lib/auth";
+import { getPlanPaymentInfo } from "@/lib/subscription";
 
 export const metadata: Metadata = {
   title: "Application Status",
@@ -33,94 +27,15 @@ export default async function PendingApprovalPage() {
     redirect("/suspended");
   }
 
-  const isRejected = subscriptionStatus === "REJECTED";
-
-  const content = (
-    <div className="p-7 text-center sm:p-8">
-      <div
-        className={`mx-auto flex h-12 w-12 items-center justify-center rounded-2xl ${
-          isRejected
-            ? "bg-rose-50 text-rose-600"
-            : "bg-amber-50 text-amber-600"
-        }`}
-      >
-        {isRejected ? (
-          <XCircle className="h-6 w-6" />
-        ) : (
-          <Clock className="h-6 w-6" />
-        )}
-      </div>
-
-      <span
-        className={`mt-4 inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.06em] ${
-          isRejected
-            ? "bg-rose-50 text-rose-700"
-            : "bg-[#E3EAE4] text-[#2F5D46]"
-        }`}
-      >
-        {isRejected ? "Application Declined" : "Pending Super Admin Review"}
-      </span>
-
-      <h1 className="font-display mt-3 text-2xl font-semibold tracking-[-0.02em] text-[#1C211E]">
-        {isRejected
-          ? "Application Not Approved"
-          : "Awaiting Super Admin Approval"}
-      </h1>
-
-      <p className="mx-auto mt-2.5 max-w-[46ch] text-sm leading-[1.6] text-[#5F665E]">
-        {isRejected ? (
-          <>
-            Your application for <span className="font-semibold">{name}</span>{" "}
-            (
-            <code className="rounded-md bg-zinc-100 px-1.5 py-0.5 font-mono text-xs tabular-nums text-zinc-800">
-              {slug}
-            </code>
-            ) was declined. Please contact TableOS support if this was
-            unexpected.
-          </>
-        ) : (
-          <>
-            Thanks for registering <span className="font-semibold">{name}</span>{" "}
-            (
-            <code className="rounded-md bg-zinc-100 px-1.5 py-0.5 font-mono text-xs tabular-nums text-zinc-800">
-              {slug}
-            </code>
-            ). The TableOS Super Admin will review and activate your workspace
-            shortly.
-          </>
-        )}
-      </p>
-
-      <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-        {!isRejected && (
-          <ShimmerLink
-            href="/pending-approval"
-            className="rounded-xl px-5 py-2.5 text-sm font-bold"
-          >
-            <RefreshCw className="h-4 w-4" />
-            Check Status
-          </ShimmerLink>
-        )}
-        <LogoutButton />
-      </div>
-    </div>
-  );
+  const canPay =
+    subscriptionStatus === "PENDING_APPROVAL" && session.staff.role === "OWNER";
 
   return (
-    <main className="relative flex min-h-screen flex-col justify-center overflow-hidden bg-[#FAF8F5] px-5 py-10">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-24 left-1/2 h-72 w-[500px] -translate-x-1/2 rounded-full bg-gradient-to-r from-amber-300/20 via-[#EA580C]/10 to-emerald-300/12 blur-3xl"
-      />
-      <div className="relative mx-auto w-full max-w-lg">
-        <BlurFade>
-          {isRejected ? (
-            <MagicCard className="rounded-3xl">{content}</MagicCard>
-          ) : (
-            <BorderBeamCard>{content}</BorderBeamCard>
-          )}
-        </BlurFade>
-      </div>
-    </main>
+    <AccountStatus
+      payment={canPay ? await getPlanPaymentInfo(session.restaurant.id) : undefined}
+      status={subscriptionStatus === "REJECTED" ? "declined" : "waiting"}
+      name={name}
+      slug={slug}
+    />
   );
 }

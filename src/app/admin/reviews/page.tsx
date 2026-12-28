@@ -12,7 +12,7 @@ import { getVerifiedSession, resolveRedirectPath } from "@/lib/auth";
 import { decryptText } from "@/lib/crypto";
 
 export const metadata: Metadata = {
-  title: "Reviews & Feedback",
+  title: "Reviews",
 };
 
 export const dynamic = "force-dynamic";
@@ -85,14 +85,8 @@ export default async function AdminReviewsPage() {
 
   return (
     <ReviewsDashboard
-      userName={session.staff.name}
       restaurant={restaurantInfo}
       reviews={serializedReviews}
-      supportSession={
-        session.supportSession
-          ? { impersonatorName: session.supportSession.impersonatorName }
-          : undefined
-      }
     />
   );
 }

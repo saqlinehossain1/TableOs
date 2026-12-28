@@ -1,126 +1,23 @@
 "use client";
 
-import { BellRing, Check, Clock, Lock, Receipt, UtensilsCrossed } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useRef, useState } from "react";
+import { Check } from "lucide-react";
+import Image, { type StaticImageData } from "next/image";
+import {
+  type CSSProperties,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import eveningPhoto from "@/assets/landing/evening.jpg";
+import guestPhoto from "@/assets/landing/guest.jpg";
+import kitchenPhoto from "@/assets/landing/kitchen.jpg";
+import waiterPhoto from "@/assets/landing/waiter.jpg";
 import { cn } from "@/lib/utils";
 
-const CARD =
-  "rounded-xl border border-(--border-subtle) bg-(--surface) p-4";
-const CHIP =
-  "type-small inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-medium";
-
-function GuestPanel() {
-  return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <div className={cn(CARD, "flex flex-col gap-4")}>
-        <div className="flex items-center justify-between gap-3">
-          <p className="font-semibold">Spice Garden Dhaka</p>
-          <span className={cn(CHIP, "bg-(--surface-low)")}>Table VIP-1</span>
-        </div>
-        <div className="flex items-center gap-3 rounded-lg bg-(--accent-contrast) p-4 text-[#F6F5F1]">
-          <UtensilsCrossed aria-hidden className="h-5 w-5 shrink-0" />
-          <p className="font-semibold">Menu and order</p>
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          <div className="flex items-start gap-2">
-            <Lock aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-(--text-muted)" />
-            <p className="type-small">
-              Guest Wi-Fi
-              <span className="block text-(--text-muted)">
-                Opens after the waiter confirms
-              </span>
-            </p>
-          </div>
-          <div className="flex items-start gap-2">
-            <BellRing aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-(--text-muted)" />
-            <p className="type-small">
-              Call a waiter
-              <span className="block text-(--text-muted)">Water, tissue, bill</span>
-            </p>
-          </div>
-        </div>
-      </div>
-      <OrderCard title="Your order" footer="Waiting for your waiter" />
-    </div>
-  );
-}
-
-function OrderCard({ title, footer }: { title: string; footer: string }) {
-  return (
-    <div className={cn(CARD, "flex flex-col justify-between gap-4")}>
-      <div>
-        <p className="font-semibold">{title}</p>
-        <ul className="mt-3 space-y-2">
-          <li>2 × Mutton Kacchi</li>
-          <li>1 × Mint Borhani</li>
-        </ul>
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-(--border-subtle) pt-4">
-        <span className="font-semibold tabular-nums">৳1,250</span>
-        <span className="type-small text-(--text-muted)">{footer}</span>
-      </div>
-    </div>
-  );
-}
-
-function WaiterPanel() {
-  return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <OrderCard title="Order #104, table VIP-1" footer="Not sent to the kitchen yet" />
-      <div className={cn(CARD, "flex flex-col justify-between gap-4")}>
-        <div>
-          <p className="font-semibold">How long will it take?</p>
-          <div className="mt-3 flex flex-wrap gap-2 tabular-nums">
-            <span className={cn(CHIP, "bg-(--surface-low)")}>10 min</span>
-            <span className={cn(CHIP, "bg-(--accent-contrast) text-[#F6F5F1]")}>
-              <Check aria-hidden className="h-4 w-4" />
-              15 min
-            </span>
-            <span className={cn(CHIP, "bg-(--surface-low)")}>20 min</span>
-          </div>
-        </div>
-        <p className="type-small flex items-center gap-2 border-t border-(--border-subtle) pt-4">
-          <BellRing aria-hidden className="h-4 w-4 shrink-0 text-(--accent-text)" />
-          Table 4 asked for water 12 seconds ago
-        </p>
-      </div>
-    </div>
-  );
-}
-
-function KitchenPanel() {
-  return (
-    <div className="grid gap-4 rounded-xl bg-[#1C211E] p-4 text-[#F6F5F1] md:grid-cols-2">
-      <div className="rounded-lg bg-[#2A312D] p-4">
-        <div className="flex items-center justify-between gap-3">
-          <p className="font-semibold tabular-nums">#104, VIP-1</p>
-          <span className={cn(CHIP, "bg-amber-300/15 tabular-nums text-amber-200")}>
-            <Clock aria-hidden className="h-4 w-4" />
-            11 min
-          </span>
-        </div>
-        <ul className="mt-3 space-y-2">
-          <li>2 × Mutton Kacchi</li>
-          <li>1 × Mint Borhani</li>
-        </ul>
-        <p className="type-small mt-3 text-amber-200">Less spicy</p>
-      </div>
-      <div className="rounded-lg bg-[#2A312D] p-4">
-        <div className="flex items-center justify-between gap-3">
-          <p className="font-semibold tabular-nums">#103, Table 2</p>
-          <span className={cn(CHIP, "bg-emerald-300/15 text-emerald-200")}>
-            <Check aria-hidden className="h-4 w-4" />
-            Ready
-          </span>
-        </div>
-        <ul className="mt-3 space-y-2">
-          <li>1 × Butter Chicken</li>
-          <li>2 × Garlic Naan</li>
-        </ul>
-      </div>
-    </div>
-  );
-}
+const CHIP = "type-small rounded-full px-3 py-1 font-medium";
 
 const PAYMENT_MIX = [
   { label: "Cash", share: 30, tone: "bg-[#2F5D46] dark:bg-[#78B997]" },
@@ -128,22 +25,94 @@ const PAYMENT_MIX = [
   { label: "bKash", share: 32, tone: "bg-[#C08A3E]" },
 ];
 
-function OwnerPanel() {
-  return (
-    <div className="grid gap-4 md:grid-cols-2">
-      <div className={cn(CARD, "flex flex-col justify-between gap-4")}>
+/** Each strip is printed below the ticket when the order moves on. */
+const STRIPS = [
+  { title: "Waiter confirmed", detail: "Ready in 15 min" },
+  { title: "Kitchen cooked it", detail: "Out in 14 min" },
+  { title: "Bill paid", detail: "bKash, ৳1,250" },
+];
+
+const SCENES: {
+  tab: string;
+  title: string;
+  caption: string;
+  photo: StaticImageData;
+  /** Keeps the subject in frame on tall, narrow screens. */
+  focus: string;
+  aside: ReactNode;
+}[] = [
+  {
+    tab: "Guest",
+    title: "At the table",
+    caption: "The guest scans the code on the table and orders in the browser.",
+    photo: guestPhoto,
+    focus: "object-[78%_50%]",
+    aside: (
+      <>
+        <p className="font-semibold">Guest Wi-Fi</p>
+        <p className="type-small mt-1 text-(--text-muted)">
+          Opens after the waiter confirms
+        </p>
+      </>
+    ),
+  },
+  {
+    tab: "Waiter",
+    title: "With the waiter",
+    caption:
+      "The waiter checks the table is real, sets a time and sends it on.",
+    photo: waiterPhoto,
+    focus: "object-[45%_60%]",
+    aside: (
+      <>
+        <p className="font-semibold">How long will it take?</p>
+        <div className="mt-3 flex flex-wrap gap-2 tabular-nums">
+          <span className={cn(CHIP, "bg-(--surface-low)")}>10 min</span>
+          <span className={cn(CHIP, "bg-(--accent-contrast) text-[#F6F5F1]")}>
+            15 min
+          </span>
+          <span className={cn(CHIP, "bg-(--surface-low)")}>20 min</span>
+        </div>
+      </>
+    ),
+  },
+  {
+    tab: "Kitchen",
+    title: "In the kitchen",
+    caption: "The ticket appears on the kitchen screen and the timer starts.",
+    photo: kitchenPhoto,
+    focus: "object-center",
+    aside: (
+      <>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-semibold tabular-nums">#103, Table 2</p>
+          <span className={cn(CHIP, "bg-(--accent-contrast) text-[#F6F5F1]")}>
+            Ready
+          </span>
+        </div>
+        <ul className="mt-2">
+          <li>1 × Butter Chicken</li>
+          <li>2 × Garlic Naan</li>
+        </ul>
+      </>
+    ),
+  },
+  {
+    tab: "Owner",
+    title: "In the day's report",
+    caption: "When the bill is paid, it lands in the day's sales report.",
+    photo: eveningPhoto,
+    focus: "object-[38%_50%]",
+    aside: (
+      <>
         <p className="font-semibold">Paid today</p>
-        <p className="text-[length:var(--type-title)] font-semibold leading-tight tabular-nums">
+        <p className="mt-1 text-[length:var(--type-title)] font-semibold leading-tight tabular-nums">
           ৳48,650
         </p>
-        <p className="type-small flex items-center gap-2 text-(--text-muted)">
-          <Receipt aria-hidden className="h-4 w-4 shrink-0" />
-          Only settled bills are counted
-        </p>
-      </div>
-      <div className={CARD}>
-        <p className="font-semibold">How guests paid</p>
-        <div aria-hidden className="mt-4 flex h-3 gap-0.5 overflow-hidden rounded-full">
+        <div
+          aria-hidden
+          className="mb-2 mt-4 flex h-3 gap-0.5 overflow-hidden rounded-full"
+        >
           {PAYMENT_MIX.map((item) => (
             <div
               key={item.label}
@@ -152,117 +121,247 @@ function OwnerPanel() {
             />
           ))}
         </div>
-        <ul className="type-small mt-4 space-y-1.5">
-          {PAYMENT_MIX.map((item) => (
-            <li key={item.label} className="flex items-center gap-2">
-              <span aria-hidden className={cn("h-3 w-3 rounded-sm", item.tone)} />
-              {item.label}
-              <span className="ml-auto tabular-nums">{item.share}%</span>
-            </li>
-          ))}
-        </ul>
+        <p className="type-small text-(--text-muted)">
+          {PAYMENT_MIX.map((item) => `${item.label} ${item.share}%`).join(", ")}
+        </p>
+      </>
+    ),
+  },
+];
+
+/** Where each scene rests, and where the next one takes over (0 to 1). */
+const REST_POINTS = [0, 0.36, 0.64, 1];
+const HANDOVERS = [0.21, 0.5, 0.79];
+
+function TicketHead({ className, hidden }: { className?: string; hidden?: boolean }) {
+  return (
+    <div aria-hidden={hidden} className={cn("order-ticket-head", className)}>
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-semibold tabular-nums">Order #104</p>
+        <p className="order-ticket-note type-small">Table VIP-1</p>
+      </div>
+      <ul>
+        <li>2 × Mutton Kacchi</li>
+        <li>1 × Mint Borhani</li>
+      </ul>
+      <div className="flex items-center justify-between gap-3">
+        <p className="font-semibold tabular-nums">৳1,250</p>
+        <p className="order-ticket-note type-small tabular-nums">7:42 PM</p>
       </div>
     </div>
   );
 }
 
-const TABS: { id: string; label: string; caption: string; panel: ReactNode }[] = [
-  {
-    id: "guest",
-    label: "Guest",
-    caption: "The guest scans the code on the table and orders in the browser.",
-    panel: <GuestPanel />,
-  },
-  {
-    id: "waiter",
-    label: "Waiter",
-    caption: "The waiter checks the table is real, sets a time and sends it on.",
-    panel: <WaiterPanel />,
-  },
-  {
-    id: "kitchen",
-    label: "Kitchen",
-    caption: "The ticket appears on the kitchen screen and the timer starts.",
-    panel: <KitchenPanel />,
-  },
-  {
-    id: "owner",
-    label: "Owner",
-    caption: "When the bill is paid, it lands in the day's sales report.",
-    panel: <OwnerPanel />,
-  },
-];
+function TicketStrip({
+  index,
+  className,
+  hidden,
+}: {
+  index: number;
+  className?: string;
+  hidden?: boolean;
+}) {
+  const strip = STRIPS[index];
+  return (
+    <div
+      aria-hidden={hidden}
+      className={cn("order-ticket-strip", className)}
+      style={{ zIndex: 4 - index }}
+    >
+      <div>
+        <p className="font-semibold">{strip.title}</p>
+        <p className="order-ticket-note type-small tabular-nums">
+          {strip.detail}
+        </p>
+      </div>
+      <Check aria-hidden className="order-ticket-check h-6 w-6 shrink-0" />
+    </div>
+  );
+}
 
-/** One sample order, seen by each person who handles it. */
-export function ProductDemo() {
-  const [active, setActive] = useState(0);
+function Backdrop({ index }: { index: number }) {
+  const { photo, focus } = SCENES[index];
+  return (
+    <>
+      <Image
+        src={photo}
+        alt=""
+        fill
+        sizes="100vw"
+        placeholder="blur"
+        className={cn("object-cover", focus)}
+      />
+      <span className="order-shade absolute inset-0" />
+    </>
+  );
+}
+
+const scene = (index: number) =>
+  ({
+    "--scene": `orderScene${index + 1}`,
+    "--copy": `orderCopy${index + 1}`,
+  }) as CSSProperties;
+
+/**
+ * One order, followed through the room. On wide screens the stage stays put and
+ * the scroll position drives it (see landing-motion.css). Everywhere else, and
+ * without JavaScript or motion, the four scenes simply follow each other.
+ */
+export function OrderStory() {
+  const trackRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const [current, setCurrent] = useState(0);
+
+  useEffect(() => {
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const track = trackRef.current;
+      if (!track) return;
+      const rect = track.getBoundingClientRect();
+      const progress =
+        -rect.top / Math.max(rect.height - window.innerHeight, 1);
+      setCurrent(HANDOVERS.filter((point) => progress >= point).length);
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(measure);
+    };
+    schedule();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, []);
+
+  function goTo(index: number, behavior: ScrollBehavior) {
+    const track = trackRef.current;
+    const stage = stageRef.current;
+    if (!track || !stage) return;
+    const rect = track.getBoundingClientRect();
+    window.scrollTo({
+      top:
+        window.scrollY +
+        rect.top +
+        REST_POINTS[index] * (rect.height - stage.offsetHeight),
+      behavior,
+    });
+  }
 
   function handleKeyDown(event: KeyboardEvent) {
-    const last = TABS.length - 1;
+    const focused = tabRefs.current.indexOf(
+      document.activeElement as HTMLButtonElement,
+    );
+    if (focused < 0) return;
+    const last = SCENES.length - 1;
     const next = {
-      ArrowRight: active === last ? 0 : active + 1,
-      ArrowLeft: active === 0 ? last : active - 1,
+      ArrowRight: focused === last ? 0 : focused + 1,
+      ArrowLeft: focused === 0 ? last : focused - 1,
       Home: 0,
       End: last,
     }[event.key];
     if (next === undefined) return;
     event.preventDefault();
-    setActive(next);
-    tabRefs.current[next]?.focus();
+    tabRefs.current[next]?.focus({ preventScroll: true });
+    goTo(next, "instant");
   }
 
   return (
-    <div>
-      <div
-        role="tablist"
-        aria-label="One order, four views"
-        onKeyDown={handleKeyDown}
-        className="grid grid-cols-4 border-b border-(--border-subtle) sm:flex sm:gap-8"
-      >
-        {TABS.map((tab, index) => (
-          <button
-            key={tab.id}
-            ref={(el) => {
-              tabRefs.current[index] = el;
-            }}
-            type="button"
-            role="tab"
-            id={`demo-tab-${tab.id}`}
-            aria-controls={`demo-panel-${tab.id}`}
-            aria-selected={active === index}
-            tabIndex={active === index ? 0 : -1}
-            onClick={() => setActive(index)}
-            className={cn(
-              "-mb-px min-h-12 cursor-pointer border-b-2 font-medium max-sm:text-[length:var(--type-small)]",
-              active === index
-                ? "border-(--accent-text) text-(--accent-text)"
-                : "border-transparent text-(--text-muted) hover:text-(--text-primary)",
-            )}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+    <div ref={trackRef} className="order-track">
+      <div ref={stageRef} className="order-stage">
+        <div aria-hidden className="order-rooms">
+          {SCENES.map((item, index) => (
+            <div
+              key={item.tab}
+              className={cn(
+                "bg-[#1C211E]",
+                `is-${index + 1}`,
+                index > 0 && `order-anim order-room-${index + 1}`,
+              )}
+            >
+              <Backdrop index={index} />
+            </div>
+          ))}
+        </div>
 
-      {/* Every panel shares one grid cell, so switching never moves the page. */}
-      <div className="mt-6 grid">
-        {TABS.map((tab, index) => (
+        {SCENES.map((item, index) => (
           <div
-            key={tab.id}
-            role="tabpanel"
-            id={`demo-panel-${tab.id}`}
-            aria-labelledby={`demo-tab-${tab.id}`}
-            tabIndex={active === index ? 0 : -1}
-            className={cn(
-              "col-start-1 row-start-1",
-              active !== index && "invisible",
-            )}
+            key={item.tab}
+            className={cn("order-scene order-anim", `is-${index + 1}`)}
+            style={scene(index)}
           >
-            <p className="mb-6 max-w-[60ch] text-(--text-muted)">{tab.caption}</p>
-            {tab.panel}
+            <div aria-hidden className="order-scene-photo">
+              <Backdrop index={index} />
+            </div>
+            <div className="order-scene-grid mx-auto w-full max-w-7xl px-5 sm:px-8">
+              <div className="order-copy order-anim">
+                <h3 className="type-title">{item.title}</h3>
+                <p className="mt-3 max-w-[34ch]">{item.caption}</p>
+              </div>
+              {/* A finished copy of the ticket for the stacked layout and screen readers. */}
+              <div className="order-ticket order-snap">
+                <TicketHead
+                  hidden={index > 0}
+                  className={index === 0 ? "is-torn" : undefined}
+                />
+                {STRIPS.slice(0, index).map((strip, i) => (
+                  <TicketStrip
+                    key={strip.title}
+                    index={i}
+                    hidden={i < index - 1}
+                    className={i === index - 1 ? "is-new is-torn" : undefined}
+                  />
+                ))}
+              </div>
+              <div className="order-aside order-anim">
+                <div className="rounded-xl border border-(--border-subtle) bg-(--surface) p-5 text-(--text-primary)">
+                  {item.aside}
+                </div>
+              </div>
+            </div>
           </div>
         ))}
+
+        <div aria-hidden className="order-ticket order-live">
+          <TicketHead />
+          <TicketStrip index={0} className="order-anim order-print-1" />
+          <TicketStrip index={1} className="order-anim order-print-2" />
+          <TicketStrip index={2} className="order-anim order-print-3 is-torn" />
+        </div>
+
+        <nav
+          aria-label="Follow the order"
+          className="order-nav"
+          onKeyDown={handleKeyDown}
+        >
+          {SCENES.map((item, index) => (
+            <button
+              key={item.tab}
+              ref={(el) => {
+                tabRefs.current[index] = el;
+              }}
+              type="button"
+              aria-current={current === index ? "step" : undefined}
+              onClick={(event: MouseEvent) =>
+                // A click made with the keyboard has no detail count.
+                goTo(index, event.detail ? "smooth" : "instant")
+              }
+            >
+              {item.tab}
+            </button>
+          ))}
+          {/* The marker carries its own light labels, so text stays readable as it slides. */}
+          <span aria-hidden className="order-marker order-anim">
+            <span className="order-marker-labels order-anim">
+              {SCENES.map((item) => (
+                <span key={item.tab}>{item.tab}</span>
+              ))}
+            </span>
+          </span>
+        </nav>
       </div>
     </div>
   );

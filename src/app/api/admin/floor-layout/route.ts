@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db";
 import { restaurants } from "@/db/schema";
 import { getVerifiedSession } from "@/lib/auth";
+import { readJson } from "@/lib/read-json";
 
 const floorLayoutSchema = z.object({
   floorShape: z.enum([
@@ -59,7 +60,7 @@ export async function PATCH(request: Request) {
 
   let body: unknown;
   try {
-    body = await request.json();
+    body = await readJson(request, 500_000);
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }

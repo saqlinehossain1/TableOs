@@ -4,6 +4,7 @@ import {
   payments,
   restaurantTables,
   staffMembers,
+  unpaidClosings,
 } from "@/db/schema";
 
 export type SalesPeriod = "day" | "month" | "all";
@@ -12,10 +13,20 @@ export type SalesPaymentRowDTO = {
   id: string;
   tableLabel: string;
   method: string;
+  /** Below zero when the money was given back to the guest. */
   amount: number;
   gatewayRef: string | null;
   confirmedByName: string;
   paidAt: string;
+};
+
+export type UnpaidClosingDTO = {
+  id: string;
+  tableLabel: string;
+  amount: number;
+  reason: string;
+  staffName: string;
+  closedAt: string;
 };
 
 export type SalesDailyPoint = {
@@ -39,6 +50,8 @@ export type RestaurantSalesReport = {
   };
   dailyTrend: SalesDailyPoint[];
   recentPaidPayments: SalesPaymentRowDTO[];
+  /** Tables closed before the whole bill was paid. Never part of the sales. */
+  unpaid: { total: number; count: number; closings: UnpaidClosingDTO[] };
 };
 
 export function resolvePeriodBounds(
@@ -50,7 +63,7 @@ export function resolvePeriodBounds(
   if (period === "day") {
     const fallbackDay = now.toISOString().slice(0, 10);
     const dayStr =
-      filterValue && /^\d{4}-\d{2}-\d{2}$/.test(filterValue)
+      filterValue && /^2\d{3}-\d{2}-\d{2}$/.test(filterValue)
         ? filterValue
         : fallbackDay;
     const start = new Date(`${dayStr}T00:00:00.000Z`);
@@ -68,7 +81,7 @@ export function resolvePeriodBounds(
   if (period === "month") {
     const fallbackMonth = now.toISOString().slice(0, 7);
     const monthStr =
-      filterValue && /^\d{4}-\d{2}$/.test(filterValue)
+      filterValue && /^2\d{3}-(0[1-9]|1[0-2])$/.test(filterValue)
         ? filterValue
         : fallbackMonth;
     const [yearRaw, monRaw] = monthStr.split("-").map(Number);
@@ -98,7 +111,7 @@ export function aggregatePaidPaymentsReport(
   }[],
   period: SalesPeriod,
   normalizedFilter: string,
-): RestaurantSalesReport {
+): Omit<RestaurantSalesReport, "unpaid"> {
   const byMethod = {
     PHYSICAL_CASH: { total: 0, count: 0 },
     PHYSICAL_CARD: { total: 0, count: 0 },
@@ -107,26 +120,29 @@ export function aggregatePaidPaymentsReport(
   };
 
   let totalSales = 0;
+  let paidTransactionsCount = 0;
   const trendMap = new Map<string, { total: number; count: number }>();
 
   for (const row of rows) {
+    // Money given back lowers the sales, but it is not one more paid bill.
+    const bills = row.amount > 0 ? 1 : 0;
+    paidTransactionsCount += bills;
     totalSales += row.amount;
     if (row.method in byMethod) {
       const bucket = byMethod[row.method as keyof typeof byMethod];
       bucket.total = Math.round((bucket.total + row.amount) * 100) / 100;
-      bucket.count += 1;
+      bucket.count += bills;
     }
 
     const dateKey = row.paidAt.toISOString().slice(0, 10);
     const prev = trendMap.get(dateKey) || { total: 0, count: 0 };
     trendMap.set(dateKey, {
       total: Math.round((prev.total + row.amount) * 100) / 100,
-      count: prev.count + 1,
+      count: prev.count + bills,
     });
   }
 
   totalSales = Math.round(totalSales * 100) / 100;
-  const paidTransactionsCount = rows.length;
   const averageTicket =
     paidTransactionsCount > 0
       ? Math.round((totalSales / paidTransactionsCount) * 100) / 100
@@ -186,6 +202,26 @@ export async function getRestaurantSalesReport(
     conditions.push(lt(payments.paidAt, end));
   }
 
+  const unpaidConditions = [eq(unpaidClosings.restaurantId, restaurantId)];
+  if (start && end) {
+    unpaidConditions.push(gte(unpaidClosings.createdAt, start));
+    unpaidConditions.push(lt(unpaidClosings.createdAt, end));
+  }
+  const unpaidRows = await db
+    .select({
+      id: unpaidClosings.id,
+      tableLabel: restaurantTables.tableLabel,
+      amount: unpaidClosings.amount,
+      reason: unpaidClosings.reason,
+      staffName: staffMembers.name,
+      closedAt: unpaidClosings.createdAt,
+    })
+    .from(unpaidClosings)
+    .innerJoin(restaurantTables, eq(unpaidClosings.tableId, restaurantTables.id))
+    .leftJoin(staffMembers, eq(unpaidClosings.staffId, staffMembers.id))
+    .where(and(...unpaidConditions))
+    .orderBy(desc(unpaidClosings.createdAt));
+
   const paidRows = await db
     .select({
       id: payments.id,
@@ -203,7 +239,7 @@ export async function getRestaurantSalesReport(
     .where(and(...conditions))
     .orderBy(desc(payments.paidAt), desc(payments.createdAt));
 
-  return aggregatePaidPaymentsReport(
+  const paid = aggregatePaidPaymentsReport(
     paidRows.map((row) => ({
       id: row.id,
       tableLabel: row.tableLabel || "Table",
@@ -216,4 +252,21 @@ export async function getRestaurantSalesReport(
     period,
     normalizedFilter,
   );
+
+  return {
+    ...paid,
+    unpaid: {
+      total:
+        Math.round(
+          unpaidRows.reduce((sum, row) => sum + Number(row.amount), 0) * 100,
+        ) / 100,
+      count: unpaidRows.length,
+      closings: unpaidRows.slice(0, 40).map((row) => ({
+        ...row,
+        amount: Number(row.amount),
+        staffName: row.staffName || "Staff",
+        closedAt: row.closedAt.toISOString(),
+      })),
+    },
+  };
 }

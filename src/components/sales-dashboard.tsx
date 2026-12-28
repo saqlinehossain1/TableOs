@@ -1,420 +1,279 @@
 "use client";
 
-import {
-  Banknote,
-  BarChart3,
-  Calendar,
-  CheckCircle2,
-  CreditCard,
-  Printer,
-  ShieldCheck,
-  Smartphone,
-} from "lucide-react";
-import { useState } from "react";
+import { Printer } from "lucide-react";
+import { useRef, useState } from "react";
 import type { AdminRestaurantInfo } from "@/components/admin-dashboard";
-import { BlurFade } from "@/components/motion-primitives";
+import { useAdmin } from "@/components/admin-shell";
 import {
-  BorderBeamCard,
-  MagicCard,
-  NumberTicker,
-} from "@/components/ui/magic-ui";
+  BarRows,
+  Figures,
+  PageTitle,
+  Panel,
+  useSend,
+} from "@/components/ui/admin-parts";
+import { Choices, Notice } from "@/components/ui/app-kit";
 import { ButtonSpinner } from "@/components/ui/loaders";
-import type {
-  RestaurantSalesReport,
-  SalesPeriod,
-} from "@/lib/sales-analytics";
+import { formatDay } from "@/lib/admin-copy";
+import { formatTaka } from "@/lib/money";
+import type { RestaurantSalesReport, SalesPeriod } from "@/lib/sales-analytics";
+import { cn } from "@/lib/utils";
+
+const METHODS = ["PHYSICAL_CASH", "ONLINE_MFS", "PHYSICAL_CARD", "ONLINE_CARD"] as const;
 
 export function SalesDashboard({
   restaurant,
   initialReport,
 }: {
-  userName: string;
   restaurant: AdminRestaurantInfo;
   initialReport: RestaurantSalesReport;
-  supportSession?: { impersonatorName: string };
 }) {
-  const [report, setReport] = useState<RestaurantSalesReport>(initialReport);
+  const { t, lang, when } = useAdmin();
+  const words = t.sales;
+  const send = useSend();
+  const [report, setReport] = useState(initialReport);
   const [period, setPeriod] = useState<SalesPeriod>(initialReport.period);
-  const [dayValue, setDayValue] = useState(
+  const [day, setDay] = useState(
     initialReport.period === "day"
       ? initialReport.filterValue
       : new Date().toISOString().slice(0, 10),
   );
-  const [monthValue, setMonthValue] = useState(
+  const [month, setMonth] = useState(
     initialReport.period === "month"
       ? initialReport.filterValue
       : new Date().toISOString().slice(0, 7),
   );
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  // Only the newest request may change the screen.
+  const request = useRef(0);
 
-  async function loadSales(nextPeriod: SalesPeriod, nextValue?: string) {
-    setPeriod(nextPeriod);
+  async function load(next: SalesPeriod, value: string) {
+    const mine = ++request.current;
+    setPeriod(next);
     setLoading(true);
-    try {
-      const params = new URLSearchParams({ period: nextPeriod });
-      if (nextPeriod === "day") {
-        params.set("value", nextValue || dayValue);
-      } else if (nextPeriod === "month") {
-        params.set("value", nextValue || monthValue);
-      }
-      const res = await fetch(`/api/admin/sales?${params.toString()}`, {
-        cache: "no-store",
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setReport(data.report);
-      }
-    } finally {
-      setLoading(false);
-    }
+    setFailed(false);
+    const params = new URLSearchParams({ period: next });
+    if (next !== "all") params.set("value", value);
+    const result = await send<{ report: RestaurantSalesReport }>(
+      "GET",
+      `/api/admin/sales?${params}`,
+    );
+    if (mine !== request.current) return;
+    setLoading(false);
+    if (result.data) setReport(result.data.report);
+    else setFailed(true);
   }
 
-  const maxTrend = Math.max(1, ...report.dailyTrend.map((d) => d.total));
-  const totalForBar = Math.max(1, report.totalSales);
-  const cashPct = Math.round(
-    (report.byMethod.PHYSICAL_CASH.total / totalForBar) * 100,
-  );
-  const cardPct = Math.round(
-    ((report.byMethod.PHYSICAL_CARD.total + report.byMethod.ONLINE_CARD.total) /
-      totalForBar) *
-      100,
-  );
-  const mfsPct = Math.round(
-    (report.byMethod.ONLINE_MFS.total / totalForBar) * 100,
-  );
+  const valueOf = (id: SalesPeriod) => (id === "day" ? day : id === "month" ? month : "");
+  const shownPeriod =
+    report.period === "all"
+      ? words.allTime
+      : report.period === "day"
+        ? `${formatDay(report.filterValue, lang)} ${report.filterValue.slice(0, 4)}`
+        : new Date(`${report.filterValue}-01T00:00:00Z`).toLocaleDateString(
+            lang === "bn" ? "bn-BD-u-nu-latn" : "en-GB",
+            { month: "long", year: "numeric", timeZone: "UTC" },
+          );
+  const payments = report.recentPaidPayments;
+  const nothingPaid = payments.length === 0;
 
   return (
-    <div
-      className="min-h-screen bg-transparent"
-      style={
-        {
-          "--restaurant-accent": restaurant.accentColor,
-          "--accent-primary": restaurant.accentColor,
-        } as React.CSSProperties
-      }
-    >
-      <main className="mx-auto max-w-7xl space-y-6 px-6 py-8 pb-24 md:pb-10 md:pl-28">
-        {/* Action Header Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
-          <div>
-            <div className="flex items-center gap-2">
-              <h2 className="font-display text-3xl font-semibold tracking-[-0.025em] text-[#1C211E]">
-                Sales &amp; Z-Report
-              </h2>
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#E3EAE4] px-2.5 py-0.5 text-[11px] font-semibold text-[#2F5D46]">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                Paid Orders Only
-              </span>
-            </div>
-            <p className="text-xs text-zinc-500">
-              Revenue only increments once Waiter or Staff settles a table bill
-              as PAID
-            </p>
-          </div>
+    <>
+      <PageTitle title={t.nav.sales} note={words.paidOnly}>
+        <button
+          type="button"
+          disabled={
+            loading ||
+            (nothingPaid && report.unpaid.count === 0)
+          }
+          onClick={() => window.print()}
+          className="ui-button"
+        >
+          <Printer aria-hidden className="h-5 w-5" />
+          {words.print}
+        </button>
+      </PageTitle>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Period Pill Switcher */}
-            <div className="flex items-center gap-1 rounded-xl border border-zinc-200 bg-white p-1">
-              {(
-                [
-                  { id: "day", label: "Day" },
-                  { id: "month", label: "Month" },
-                  { id: "all", label: "All Time" },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => void loadSales(tab.id)}
-                  className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    period === tab.id
-                      ? "bg-[#2F5D46] text-[#F6F5F1]"
-                      : "text-[#5F665E] hover:text-[#1C211E]"
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
+      <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-3 print:hidden">
+        <Choices
+          label={words.period}
+          value={period}
+          onChange={(id) => void load(id, valueOf(id))}
+          options={[
+            { id: "day", label: words.day },
+            { id: "month", label: words.month },
+            { id: "all", label: words.allTime },
+          ]}
+        />
+        {period !== "all" && (
+          <input
+            key={period}
+            type={period === "day" ? "date" : "month"}
+            aria-label={period === "day" ? words.pickDay : words.pickMonth}
+            value={valueOf(period)}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (!value) return;
+              if (period === "day") setDay(value);
+              else setMonth(value);
+              void load(period, value);
+            }}
+            className="ui-input w-auto! max-w-full"
+          />
+        )}
+        {loading && <ButtonSpinner className="h-5 w-5" />}
+      </div>
 
-            {period === "day" && (
-              <label className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700">
-                <Calendar className="h-3.5 w-3.5 text-zinc-400" />
-                <input
-                  type="date"
-                  value={dayValue}
-                  onChange={(e) => {
-                    setDayValue(e.target.value);
-                    void loadSales("day", e.target.value);
-                  }}
-                  className="bg-transparent text-xs tabular-nums outline-none"
-                />
-              </label>
-            )}
+      {failed && (
+        <Notice tone="danger" className="mt-4 print:hidden">
+          <p>{words.failed}</p>
+          <button
+            type="button"
+            onClick={() => void load(period, valueOf(period))}
+            className="min-h-11 font-semibold underline underline-offset-4"
+          >
+            {words.retry}
+          </button>
+        </Notice>
+      )}
 
-            {period === "month" && (
-              <label className="inline-flex items-center gap-1.5 rounded-xl border border-zinc-200 bg-white px-3 py-1.5 text-xs font-medium text-zinc-700">
-                <Calendar className="h-3.5 w-3.5 text-zinc-400" />
-                <input
-                  type="month"
-                  value={monthValue}
-                  onChange={(e) => {
-                    setMonthValue(e.target.value);
-                    void loadSales("month", e.target.value);
-                  }}
-                  className="bg-transparent text-xs tabular-nums outline-none"
-                />
-              </label>
-            )}
+      <div aria-busy={loading} className={cn(loading && "opacity-60")}>
+        <div className="hidden pb-4 print:block">
+          <p className="font-semibold">{restaurant.name}</p>
+          <p>{words.report}</p>
+        </div>
+        <h2 aria-live="polite" className="mt-5 font-semibold">
+          {shownPeriod}
+        </h2>
 
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="btn-tactile-primary inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-medium"
+        <Figures
+          className="mt-2 sm:grid-cols-3"
+          items={[
+            { label: words.total, value: formatTaka(report.totalSales) },
+            {
+              label: words.bills,
+              value: report.paidTransactionsCount.toLocaleString("en-IN"),
+            },
+            { label: words.average, value: formatTaka(report.averageTicket) },
+          ]}
+        />
+
+        {nothingPaid ? (
+          <p className="mt-6">{words.empty}</p>
+        ) : (
+          <div className="mt-4 grid items-start gap-4 md:grid-cols-2">
+            <Panel
+              title={words.methods}
+              className={cn(report.dailyTrend.length < 2 && "md:col-span-2")}
             >
-              {loading ? <ButtonSpinner /> : <Printer className="h-3.5 w-3.5" />}
-              Print Z-Report
-            </button>
-          </div>
-        </div>
-
-        {/* Printable 80mm Z-Report Header */}
-        <div className="hidden border-b border-dashed border-zinc-400 pb-3 text-center font-mono text-xs print:block">
-          <p className="text-base font-bold">{restaurant.name}</p>
-          <p>Z-REPORT ({report.period.toUpperCase()} · {report.filterValue})</p>
-        </div>
-
-        {/* 4 KPI Cards */}
-        <BlurFade>
-          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <BorderBeamCard className="rounded-2xl">
-              <div className="p-5">
-                <p className="text-xs font-medium text-zinc-500">
-                  Paid Net Revenue
-                </p>
-                <p className="mt-2 text-3xl font-semibold tracking-[-0.02em] tabular-nums text-zinc-900">
-                  <NumberTicker value={report.totalSales} prefix="৳" />
-                </p>
-                <p className="mt-1 text-xs text-emerald-700">
-                  Excludes unpaid &amp; pending bills
-                </p>
-              </div>
-            </BorderBeamCard>
-
-            <MagicCard className="rounded-2xl p-5">
-              <p className="text-xs font-medium text-zinc-500">
-                Settled Bills
-              </p>
-              <p className="mt-2 text-3xl font-semibold tracking-[-0.02em] tabular-nums text-zinc-900">
-                <NumberTicker value={report.paidTransactionsCount} />
-              </p>
-              <p className="mt-1 text-xs text-zinc-500">
-                Verified paid transactions
-              </p>
-            </MagicCard>
-
-            <MagicCard className="rounded-2xl p-5">
-              <p className="text-xs font-medium text-zinc-500">
-                Average Ticket
-              </p>
-              <p className="mt-2 text-3xl font-semibold tracking-[-0.02em] tabular-nums text-[#C2410C]">
-                <NumberTicker value={report.averageTicket} prefix="৳" />
-              </p>
-              <p className="mt-1 text-xs text-zinc-500">
-                Per settled payment
-              </p>
-            </MagicCard>
-
-            <MagicCard className="rounded-2xl p-5">
-              <p className="text-xs font-medium text-zinc-500">
-                Settlement Mix
-              </p>
-              <div className="mt-2.5 flex h-2.5 w-full overflow-hidden rounded-full bg-zinc-100">
-                {report.totalSales > 0 && (
-                  <>
-                    <div
-                      style={{ width: `${cashPct}%` }}
-                      className="bg-emerald-500"
-                    />
-                    <div
-                      style={{ width: `${cardPct}%` }}
-                      className="bg-indigo-500"
-                    />
-                    <div
-                      style={{ width: `${mfsPct}%` }}
-                      className="bg-[#EA580C]"
-                    />
-                  </>
+              <BarRows
+                rows={METHODS.filter(
+                  (id) =>
+                    report.byMethod[id].count > 0 || report.byMethod[id].total !== 0,
+                ).map(
+                  (id) => ({
+                    key: id,
+                    label: words.method[id],
+                    value: report.byMethod[id].total,
+                    text: formatTaka(report.byMethod[id].total),
+                    note: t.bills(report.byMethod[id].count),
+                  }),
                 )}
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-medium tabular-nums">
-                <span className="text-emerald-700">
-                  Cash {cashPct}%
-                </span>
-                <span className="text-indigo-700">
-                  Card {cardPct}%
-                </span>
-                <span className="text-[#C2410C]">
-                  MFS {mfsPct}%
-                </span>
-              </div>
-            </MagicCard>
-          </section>
-        </BlurFade>
+              />
+            </Panel>
 
-        {/* Chart + Z-Report Method Breakdown */}
-        <div className="grid gap-6 lg:grid-cols-12">
-          <section className="surface-card rounded-2xl p-5 lg:col-span-7 print:hidden">
-            <div className="flex items-center justify-between border-b border-zinc-100 pb-3">
-              <div className="flex items-center gap-2">
-                <BarChart3 className="h-4 w-4 text-[#C2410C]" />
-                <h3 className="text-sm font-semibold text-zinc-900">
-                  Paid Sales Trend
-                </h3>
-              </div>
-              <span className="text-xs text-zinc-500">
-                Up to 14 active days
-              </span>
-            </div>
-
-            {report.dailyTrend.length === 0 ? (
-              <p className="py-12 text-center text-xs text-zinc-500">
-                No settled payments recorded in this filter period.
-              </p>
-            ) : (
-              <div className="mt-6 flex h-44 items-end gap-2.5">
-                {report.dailyTrend.map((point) => {
-                  const pct = Math.max(8, Math.round((point.total / maxTrend) * 100));
-                  return (
-                    <div
-                      key={point.dateKey}
-                      className="flex flex-1 flex-col items-center gap-1.5"
-                    >
-                      <span className="text-[11px] font-medium tabular-nums text-zinc-600">
-                        ৳{point.total.toFixed(0)}
-                      </span>
-                      <div className="flex h-32 w-full items-end">
-                        <div
-                          style={{ height: `${pct}%` }}
-                          className="w-full rounded-t-xl bg-gradient-to-t from-[#264B39] to-[#4D8A6B] transition-all"
-                          title={`${point.dateKey}: ৳${point.total.toFixed(0)} (${point.count} bills)`}
-                        />
-                      </div>
-                      <span className="text-[11px] tabular-nums text-zinc-500">
-                        {point.label}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
+            {report.dailyTrend.length > 1 && (
+              <Panel
+                title={words.trend}
+                note={report.dailyTrend.length === 14 ? words.trendNote : undefined}
+                className="md:row-span-2 print:hidden"
+              >
+                <BarRows
+                  rows={report.dailyTrend.map((point) => ({
+                    key: point.dateKey,
+                    label: formatDay(point.dateKey, lang),
+                    value: point.total,
+                    text: formatTaka(point.total),
+                  }))}
+                />
+              </Panel>
             )}
-          </section>
 
-          <section className="surface-card rounded-2xl p-5 lg:col-span-5">
-            <h3 className="border-b border-zinc-100 pb-3 text-sm font-semibold text-zinc-900">
-              Z-Report Method Breakdown
-            </h3>
-            <div className="mt-3 space-y-2.5 text-xs">
-              <div className="flex items-center justify-between rounded-xl border border-zinc-200 bg-[#FAF8F5] px-3.5 py-3">
-                <span className="inline-flex items-center gap-2 font-medium text-zinc-800">
-                  <Banknote className="h-4 w-4 text-emerald-600" />
-                  Cash ({report.byMethod.PHYSICAL_CASH.count})
-                </span>
-                <span className="font-semibold tabular-nums text-zinc-900">
-                  ৳{report.byMethod.PHYSICAL_CASH.total.toFixed(0)}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between rounded-xl border border-zinc-200 bg-[#FAF8F5] px-3.5 py-3">
-                <span className="inline-flex items-center gap-2 font-medium text-zinc-800">
-                  <CreditCard className="h-4 w-4 text-indigo-600" />
-                  POS / Card (
-                  {report.byMethod.PHYSICAL_CARD.count +
-                    report.byMethod.ONLINE_CARD.count}
-                  )
-                </span>
-                <span className="font-semibold tabular-nums text-zinc-900">
-                  ৳
-                  {(
-                    report.byMethod.PHYSICAL_CARD.total +
-                    report.byMethod.ONLINE_CARD.total
-                  ).toFixed(0)}
-                </span>
-              </div>
-
-              <div className="flex items-center justify-between rounded-xl border border-zinc-200 bg-[#FAF8F5] px-3.5 py-3">
-                <span className="inline-flex items-center gap-2 font-medium text-zinc-800">
-                  <Smartphone className="h-4 w-4 text-pink-600" />
-                  Online MFS / bKash ({report.byMethod.ONLINE_MFS.count})
-                </span>
-                <span className="font-semibold tabular-nums text-zinc-900">
-                  ৳{report.byMethod.ONLINE_MFS.total.toFixed(0)}
-                </span>
-              </div>
-            </div>
-          </section>
-        </div>
-
-        {/* Settled Payments Ledger */}
-        <section className="surface-card overflow-hidden rounded-2xl print:hidden">
-          <div className="border-b border-zinc-200 px-5 py-4">
-            <h3 className="text-sm font-semibold text-zinc-900">
-              Settled Payments Ledger ({report.recentPaidPayments.length})
-            </h3>
+            <Panel
+              title={words.payments}
+              note={
+                report.paidTransactionsCount > payments.length
+                  ? words.paymentsNote(payments.length)
+                  : undefined
+              }
+              className={cn(
+                "print:hidden",
+                report.dailyTrend.length < 2 && "md:col-span-2",
+              )}
+            >
+              <ul>
+                {payments.map((payment) => (
+                  <li
+                    key={payment.id}
+                    className="flex items-start justify-between gap-4 border-t border-(--border-subtle) py-3 leading-snug first:border-0"
+                  >
+                    <div className="min-w-0">
+                      <p>
+                        {payment.tableLabel}
+                        {payment.amount < 0 && `, ${words.refund}`}
+                      </p>
+                      <p className="type-small text-(--text-muted)">
+                        {words.method[payment.method] ?? payment.method}
+                        {payment.gatewayRef && ` ${payment.gatewayRef}`},{" "}
+                        {payment.amount < 0
+                          ? words.givenBy(payment.confirmedByName)
+                          : words.takenBy(payment.confirmedByName)}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right tabular-nums">
+                      <p className="font-semibold">{formatTaka(payment.amount)}</p>
+                      <p className="type-small text-(--text-muted)">
+                        {when(payment.paidAt)}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </Panel>
           </div>
+        )}
 
-          {report.recentPaidPayments.length === 0 ? (
-            <p className="py-10 text-center text-xs text-zinc-500">
-              No paid settlements match the selected {period} filter.
-            </p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-xs">
-                <thead className="border-b border-zinc-200 bg-[#FAF8F5] font-medium text-zinc-500">
-                  <tr>
-                    <th className="px-5 py-3">Table</th>
-                    <th className="px-5 py-3">Method &amp; Ref</th>
-                    <th className="px-5 py-3">Settled By</th>
-                    <th className="px-5 py-3">Amount</th>
-                    <th className="px-5 py-3">Paid At</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-100">
-                  {report.recentPaidPayments.map((row) => (
-                    <tr key={row.id} className="hover:bg-[#FAF8F5]/60">
-                      <td className="px-5 py-3 font-semibold text-zinc-900">
-                        {row.tableLabel}
-                      </td>
-                      <td className="px-5 py-3">
-                        <span className="font-medium text-zinc-800">
-                          {row.method.replace("_", " ")}
-                        </span>
-                        {row.gatewayRef && (
-                          <span className="ml-1.5 font-mono text-[11px] text-zinc-500">
-                            ({row.gatewayRef})
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3 text-zinc-600">
-                        {row.confirmedByName}
-                      </td>
-                      <td className="px-5 py-3 font-semibold tabular-nums text-emerald-700">
-                        ৳{row.amount.toFixed(0)}
-                      </td>
-                      <td className="px-5 py-3 text-xs tabular-nums text-zinc-500">
-                        <span className="inline-flex items-center gap-1">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                          {new Date(row.paidAt).toLocaleString()}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      </main>
-    </div>
+        {report.unpaid.count > 0 && (
+          <Panel
+            title={words.unpaid}
+            note={words.unpaidNote(formatTaka(report.unpaid.total))}
+            className="mt-4"
+          >
+            <ul>
+              {report.unpaid.closings.map((closing) => (
+                <li
+                  key={closing.id}
+                  className="flex items-start justify-between gap-4 border-t border-(--border-subtle) py-3 leading-snug first:border-0"
+                >
+                  <div className="min-w-0">
+                    <p>{closing.tableLabel}</p>
+                    <p className="type-small text-(--text-muted)">
+                      {words.unpaidReason[closing.reason] ?? closing.reason},{" "}
+                      {words.closedBy(closing.staffName)}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right tabular-nums">
+                    <p className="font-semibold">{formatTaka(closing.amount)}</p>
+                    <p className="type-small text-(--text-muted)">
+                      {when(closing.closedAt)}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        )}
+      </div>
+    </>
   );
 }

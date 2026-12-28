@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { menuCategories } from "@/db/schema";
 import { requireActiveRestaurantAdmin } from "@/lib/admin-guard";
+import { readJson } from "@/lib/read-json";
+import { isUuid } from "@/lib/utils";
 import { updateCategorySchema } from "@/lib/validation";
 
 export async function PATCH(
@@ -13,9 +15,12 @@ export async function PATCH(
   if ("errorResponse" in auth) return auth.errorResponse;
 
   const { id } = await context.params;
+  if (!isUuid(id)) {
+    return NextResponse.json({ error: "Category not found" }, { status: 404 });
+  }
   let body: unknown;
   try {
-    body = await request.json();
+    body = await readJson(request);
   } catch {
     return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
   }
@@ -63,6 +68,9 @@ export async function DELETE(
   if ("errorResponse" in auth) return auth.errorResponse;
 
   const { id } = await context.params;
+  if (!isUuid(id)) {
+    return NextResponse.json({ error: "Category not found" }, { status: 404 });
+  }
   const db = getDb();
 
   const deleted = await db

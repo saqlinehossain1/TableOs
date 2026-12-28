@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { getDb } from "./index";
 import { accounts } from "./schema";
+import { readSuperAdminSeed } from "./seed-guard";
 
 if (existsSync(".env.local")) {
   process.loadEnvFile(".env.local");
@@ -11,11 +12,7 @@ if (existsSync(".env.local")) {
 }
 
 async function seed() {
-  const email = (process.env.SUPER_ADMIN_EMAIL || "admin@tableos.app")
-    .trim()
-    .toLowerCase();
-  const password = process.env.SUPER_ADMIN_PASSWORD || "ChangeMe123!";
-  const fullName = process.env.SUPER_ADMIN_NAME || "TableOS Super Admin";
+  const { email, password, fullName } = readSuperAdminSeed(process.env);
 
   const db = getDb();
   const existing = await db
