@@ -22,6 +22,8 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Netlify sets NETLIFY only while it builds, so the answer is kept in the build.
+  env: { ON_NETLIFY: process.env.NETLIFY === "true" ? "true" : "" },
   headers: async () => [
     {
       // Photos send their own, stricter policy.

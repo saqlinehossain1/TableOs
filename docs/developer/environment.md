@@ -6,7 +6,7 @@ On your computer they go into `.env.local`, which git ignores. On a host they go
 |---|---|---|
 | `DATABASE_URL` | Always | The PostgreSQL address. With Supabase, take the **pooler** address from the project's database settings |
 | `AUTH_SECRET` | Always | Signs the sessions and encrypts staff PINs and Wi-Fi passwords. At least 16 characters, better 32 or more |
-| `SITE_URL` | On a live site | The public address with `https://`, for the sitemap and for shared links. Empty on Vercel means it is found through `VERCEL_PROJECT_PRODUCTION_URL` |
+| `SITE_URL` | On a live site | The public address with `https://`, for the sitemap and for shared links. Empty means the host's own address is used: `VERCEL_PROJECT_PRODUCTION_URL` on Vercel, `URL` on Netlify |
 | `SUPER_ADMIN_EMAIL`, `SUPER_ADMIN_PASSWORD`, `SUPER_ADMIN_NAME` | Only for `npm run db:seed` | The super admin to create. The name is optional |
 | `TEST_DATABASE_URL` | Only for the database tests | An empty database on this computer. Any other host is refused |
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Not used | They are in the template for later. No code reads them |

@@ -1,0 +1,8 @@
+# Netlify finds Next.js by itself. The region of the server is chosen on the
+# site: Cloud compute > Functions > Region. See docs/developer/deploy.md.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
