@@ -230,7 +230,7 @@ If an order is wrong, tap **Decline**. This cannot be undone.
 
 <img src="images/22-waiter-tables-en.webp" alt="All tables" width="260"> <img src="images/23-waiter-table-en.webp" alt="Orders and bill of one table" width="260">
 
-**Tables** at the bottom shows every table. A yellow one has something waiting. Tap a table to see its orders and what is left to pay.
+**Tables** at the bottom shows every table. A yellow one has something waiting. A green one is paid but still open: close it when the guests have left. Tap a table to see its orders and what is left to pay.
 
 If a guest gives you money without asking for the bill on the phone, tap **Guest paid me**, choose how they paid, and tap the button with the amount.
 

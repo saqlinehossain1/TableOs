@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "crypto";
 import bcrypt from "bcryptjs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { isPaidAndOpen } from "@/components/waiter-tables";
 import { resetRateLimitForTest } from "@/lib/rate-limit";
 import {
   connect,
@@ -65,6 +66,39 @@ describe.skipIf(!TEST_URL)("orders and money with several people at once", () =>
         select sum(amount)::float total from payments where table_session_id = ${v.sessionId}`;
       expect(total).toBe(300);
     }
+  });
+
+  it("tells the waiter about a payment once, then shows the table as paid", async () => {
+    const v = visit();
+    const { order: placed } = await (await order(v)).json();
+    const look = async () => {
+      const { getWaiterBoardData } = await import("@/lib/staff-board-data");
+      const board = await getWaiterBoardData(place.id);
+      const table = board.tables.find((one) => one.activeSession?.id === v.sessionId)!;
+      return {
+        calls: board.waiterCalls.filter((one) => one.tableSessionId === v.sessionId),
+        payments: board.pendingPayments.filter((one) => one.tableSessionId === v.sessionId),
+        table,
+      };
+    };
+
+    const { POST: callWaiter } = await import("@/app/api/guest/waiter-call/route");
+    expect((await callWaiter(jsonRequest({ ...v.guest, callType: "BILL" }))).status).toBe(201);
+    expect((await look()).calls).toHaveLength(1);
+
+    const { payment } = await (await askToPay(v)).json();
+    const asked = await look();
+    expect(asked.calls).toHaveLength(0);
+    expect(asked.payments).toHaveLength(1);
+    expect(isPaidAndOpen(asked.table, 1)).toBe(false);
+
+    await setPayment(payment.id, { status: "PAID" });
+    // Paid, but the food is not on the table yet.
+    expect(isPaidAndOpen((await look()).table, 0)).toBe(false);
+    await sql`update orders set status = 'SERVED' where id = ${placed.id}`;
+    const paid = await look();
+    expect(isPaidAndOpen(paid.table, 0)).toBe(true);
+    expect(paid.table.latestPayment?.paidAt).toBeTruthy();
   });
 
   it("lets only one of paid and cancelled win", async () => {

@@ -256,10 +256,10 @@ export async function readSessionBill(tx: DbTransaction, sessionId: string) {
   return calculateSessionBill(sessionOrders, sessionPayments);
 }
 
-/** The guest has paid, so nobody has to bring the bill any more. */
+/** The guest asked to pay or has paid, so nobody has to bring the bill any more. */
 export async function resolveBillCalls(
   tx: DbTransaction,
-  params: { sessionId: string; staffId: string; now: Date },
+  params: { sessionId: string; staffId: string | null; now: Date },
 ) {
   await tx
     .update(waiterCalls)

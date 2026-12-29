@@ -50,6 +50,9 @@ export const WAITER_COPY = {
     reserved: "Reserved",
     browsing: "Looking at the menu",
     dining: "Eating",
+    paidOpen: "Paid, still open",
+    sincePaid: (time: string) => `Since payment: ${time}`,
+    paidOpenText: "The bill is paid. Close the table when the guests have left.",
     count: {
       calls: (n: number) => plural(n, "call", "calls"),
       pending: (n: number) => plural(n, "new order", "new orders"),
@@ -147,6 +150,9 @@ export const WAITER_COPY = {
     reserved: "রিজার্ভ",
     browsing: "মেনু দেখছেন",
     dining: "খাচ্ছেন",
+    paidOpen: "বিল মিটেছে, টেবিল খোলা",
+    sincePaid: (time: string) => `বিল মেটার পর: ${time}`,
+    paidOpenText: "বিল মিটে গেছে। অতিথি চলে গেলে টেবিল বন্ধ করুন।",
     count: {
       calls: (n: number) => `${n}টি ডাক`,
       pending: (n: number) => `${n}টি নতুন অর্ডার`,

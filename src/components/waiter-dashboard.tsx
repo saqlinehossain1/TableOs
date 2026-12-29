@@ -208,7 +208,9 @@ export function WaiterDashboard({
               <WaiterTables
                 tables={board.tables}
                 paymentsByTable={paymentsByTable}
+                nowMs={nowMs}
                 t={t}
+                common={common}
                 onOpen={(tableId) => openSheet({ kind: "table", tableId })}
               />
             </div>
